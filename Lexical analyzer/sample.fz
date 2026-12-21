@@ -1,0 +1,24 @@
+// C++: auto fz_n = (10 + 2);
+rafkkhafo n 10 + 2 kefeBafarrafabafar;
+
+// C++: auto fz_i = 0;
+rafkkhafo i 0 kefeBafarrafabafar;
+
+// C++: while ((fz_i < fz_n)) {
+jafabTafak (i chofotafaHafai n) {
+    // C++: auto fz_j = 0;
+    rafkkhafo j 0 kefeBafarrafabafar;
+    // C++: while ((fz_j < fz_i)) {
+    jafabTafak (j chofotafaHafai i) {
+        // C++: std::cout << "* ";
+        difikhkhafa("* ");
+        // C++: fz_j = (fz_j + 1);
+        j j + 1 kefeBafarrafabafar;
+    // C++: }
+    }
+    // C++: std::cout << " " << std::endl;
+    difikhkhafa(" ", bafas);
+    // C++: fz_i = (fz_i + 1);
+    i i + 1 kefeBafarrafabafar;
+// C++: }
+}
