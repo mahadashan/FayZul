@@ -11,6 +11,7 @@ const port = Number(process.env.PORT || 4173);
 const staticFiles = {
   "/": ["index.html", "text/html; charset=utf-8"],
   "/app.js": ["app.js", "text/javascript; charset=utf-8"],
+  "/dfa.js": ["dfa.js", "text/javascript; charset=utf-8"],
   "/styles.css": ["styles.css", "text/css; charset=utf-8"],
   "/fonts/spline-sans.woff2": ["fonts/spline-sans.woff2", "font/woff2"],
   "/fonts/spline-sans-mono.woff2": ["fonts/spline-sans-mono.woff2", "font/woff2"],
