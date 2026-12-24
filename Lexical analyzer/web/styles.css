@@ -16,22 +16,25 @@
   font-weight: 400 700;
 }
 
-/* Blue fountain-pen ink on an exercise book. Red is kept for corrections. */
+/* Truck-art colours: bottle green and marigold, with pink and peacock blue. */
 :root {
   color-scheme: light;
-  --paper: #edf1f8;
-  --ink: #18235c;
-  --faded: #58648a;
-  --rule: #cbd4e6;
-  --wash: #dde4f1;
-  --reader: #2137a8;
-  --reader-soft: #c9d3ff;
-  --keyword: #2540c4;
-  --operator: #8a4f00;
-  --identifier: #08694f;
-  --literal: #96338a;
-  --punctuation: #58648a;
-  --error: #c4122f;
+  --paper: #f5f8f3;
+  --ink: #12352b;
+  --faded: #566b62;
+  --rule: #d0dcd2;
+  --wash: #e4ece3;
+  --reader: #0f4437;
+  --reader-text: #f5f8f3;
+  --reader-soft: #b5d3c5;
+  --accent: #ffbf3f;
+  --on-accent: #12352b;
+  --keyword: #0a7350;
+  --operator: #b01f78;
+  --identifier: #1b62ad;
+  --literal: #995800;
+  --punctuation: #566b62;
+  --error: #c9271b;
   --sans: "Spline Sans", "Segoe UI", sans-serif;
   --mono: "Spline Sans Mono", Consolas, monospace;
   --urdu: "Noto Nastaliq Urdu", "Urdu Typesetting", serif;
@@ -41,19 +44,20 @@
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --paper: #141b41;
-  --ink: #e6ebff;
-  --faded: #9ba8d8;
-  --rule: #303a70;
-  --wash: #222b5c;
-  --reader: #cbd6ff;
-  --reader-soft: #3c4a8c;
-  --keyword: #a3b5ff;
-  --operator: #f0b866;
-  --identifier: #74d6b2;
-  --literal: #eda0df;
-  --punctuation: #9ba8d8;
-  --error: #ff8b93;
+  --paper: #0c2620;
+  --ink: #e8f2ea;
+  --faded: #9bb8ab;
+  --rule: #24473c;
+  --wash: #173a30;
+  --reader: #1b5243;
+  --reader-text: #f1f8f2;
+  --reader-soft: #b9d8ca;
+  --keyword: #6fdcae;
+  --operator: #ff9ad0;
+  --identifier: #8cc4ff;
+  --literal: #ffcb66;
+  --punctuation: #9bb8ab;
+  --error: #ff9085;
 }
 
 * {
@@ -185,7 +189,7 @@ main {
 
 .views button[aria-selected="true"] {
   color: var(--ink);
-  border-color: var(--keyword);
+  border-color: var(--accent);
   font-weight: 600;
 }
 
@@ -410,8 +414,8 @@ main {
 }
 
 .token.is-selected .lexeme {
-  color: var(--paper);
-  background: var(--kind);
+  color: var(--on-accent);
+  background: var(--accent);
 }
 
 .token.is-selected .type {
@@ -425,6 +429,189 @@ main {
 [data-focus="literal"] .sheet [data-kind]:not(.is-selected):not([data-kind="literal"]),
 [data-focus="punctuation"] .sheet [data-kind]:not(.is-selected):not([data-kind="punctuation"]) {
   opacity: 0.25;
+}
+
+/* DFA */
+
+.dfa-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 2rem;
+}
+
+.dfa-tape {
+  position: relative;
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  color: var(--faded);
+  font: 400 1.25rem/2.25rem var(--mono);
+  font-variant-ligatures: none;
+  tab-size: 4;
+  white-space: pre;
+}
+
+.dfa-tape .is-read {
+  color: var(--ink);
+}
+
+.dfa-tape .is-reading {
+  padding: 0.15rem 0;
+  color: var(--on-accent);
+  background: var(--accent);
+}
+
+.dfa-controls {
+  flex: none;
+  display: flex;
+  gap: 0.25rem;
+}
+
+.solid {
+  min-width: 5.25rem;
+  padding: 0.3rem 0.9rem;
+  color: var(--reader-text);
+  background: var(--reader);
+  border-radius: 0.3rem;
+  font-weight: 600;
+}
+
+.quiet:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+
+.dfa-scroll {
+  overflow-x: auto;
+}
+
+#dfa-board {
+  width: 100%;
+  min-width: 42rem;
+  height: max(21rem, calc(100vh - 19.5rem));
+  max-height: 34rem;
+  display: block;
+  font-family: var(--sans);
+}
+
+.state {
+  opacity: 0;
+  transform: scale(0.8);
+  transition:
+    opacity 250ms 380ms,
+    transform 350ms 380ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.state.is-built {
+  opacity: 1;
+  transform: none;
+}
+
+.state rect {
+  fill: var(--paper);
+  stroke: var(--ink);
+  stroke-width: 1.5;
+  transition: fill 200ms;
+}
+
+.state .accept {
+  fill: none;
+}
+
+.state text {
+  fill: var(--ink);
+  font-size: 15px;
+  font-weight: 500;
+  transition: fill 200ms;
+}
+
+.state.is-current rect:not(.accept) {
+  fill: var(--accent);
+}
+
+.state.is-current .accept {
+  stroke: var(--on-accent);
+}
+
+.state.is-current text {
+  fill: var(--on-accent);
+}
+
+.edge path {
+  fill: none;
+  stroke: var(--faded);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* The line draws itself, then its arrowhead and label settle in. */
+.edge .edge-line {
+  opacity: 0;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+}
+
+.edge .edge-head,
+.edge text {
+  opacity: 0;
+}
+
+.edge.is-built .edge-line {
+  opacity: 1;
+  stroke-dashoffset: 0;
+  transition:
+    stroke-dashoffset 480ms ease-in-out,
+    stroke 200ms;
+}
+
+.edge.is-built .edge-head,
+.edge.is-built text {
+  opacity: 1;
+  transition: opacity 200ms 400ms;
+}
+
+.edge text {
+  fill: var(--faded);
+  stroke: var(--paper);
+  stroke-width: 5;
+  paint-order: stroke;
+  font-size: 14px;
+}
+
+.edge.is-path path {
+  stroke: var(--operator);
+  stroke-width: 2.25;
+}
+
+.edge.is-path text {
+  fill: var(--operator);
+}
+
+.dot {
+  fill: var(--operator);
+}
+
+.dfa-note {
+  max-width: 46rem;
+  margin: 1rem 0 0;
+  color: var(--faded);
+}
+
+.dfa-note strong {
+  display: block;
+  color: var(--ink);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .state,
+  .state *,
+  .edge.is-built * {
+    transition: none !important;
+  }
 }
 
 /* Tables */
@@ -473,7 +660,7 @@ td {
 }
 
 #token-rows tr.is-selected {
-  box-shadow: -0.5rem 0 0 var(--kind);
+  box-shadow: -0.5rem 0 0 var(--accent);
 }
 
 .appendix {
@@ -528,7 +715,7 @@ td {
   display: flex;
   align-items: center;
   gap: 2rem;
-  color: var(--paper);
+  color: var(--reader-text);
   background: var(--reader);
 }
 
@@ -648,6 +835,15 @@ td {
 
   .appendix {
     padding-left: 0;
+  }
+
+  .dfa-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .views {
+    gap: 1.1rem;
   }
 
   th,

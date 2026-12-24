@@ -103,7 +103,7 @@ const editor = $("#source");
 const ink = $("#ink");
 const tokensView = $("#view-tokens");
 const reader = $("#reader");
-const viewNames = ["edit", "tokens", "table"];
+const viewNames = ["edit", "tokens", "dfa", "table"];
 
 // `pieces` are the tokens and errors in reading order, each tied to its place
 // in `text`, the source they were read from.
@@ -115,6 +115,17 @@ let view = "";
 let latestRequest = 0;
 let pendingTimer = 0;
 let pendingRead = Promise.resolve();
+
+const dfa = createDfaView({
+  onToken(index) {
+    selected = index;
+    renderReader();
+  },
+  // Tokens go by too fast during playback to be read aloud.
+  onPlaying(playing) {
+    reader.setAttribute("aria-live", playing ? "off" : "polite");
+  },
+});
 
 function element(tag, className, content) {
   const node = document.createElement(tag);
@@ -222,6 +233,7 @@ async function readSource() {
     pieces = buildPieces(source, result);
     symbols = result.symbols;
     selected = -1;
+    dfa.load(text, pieces);
     render();
     if (view === "edit") selectAtCaret();
   } catch {
@@ -266,6 +278,7 @@ function render() {
 function renderView() {
   if (view === "edit") renderInk();
   if (view === "tokens") renderTokens();
+  if (view === "dfa") dfa.open();
   if (view === "table") renderTable();
   markSelection();
 }
@@ -536,6 +549,10 @@ function select(index, { reveal = false, focus = false } = {}) {
     }
     return;
   }
+  if (view === "dfa") {
+    dfa.showToken(piece);
+    return;
+  }
   const node = shownNode(index);
   if (focus) node?.focus({ preventScroll: true });
   if (reveal) node?.scrollIntoView({ block: "nearest" });
@@ -566,7 +583,10 @@ function selectAtCaret() {
 
 function setView(name, { split = true } = {}) {
   const changed = view !== name;
+  if (view === "dfa" && changed) dfa.pause();
   view = name;
+  // The colour key has nothing to highlight in the diagram.
+  $("#key").hidden = name === "dfa";
   for (const other of viewNames) {
     const tab = $(`#tab-${other}`);
     tab.setAttribute("aria-selected", String(other === name));
@@ -575,7 +595,7 @@ function setView(name, { split = true } = {}) {
   }
   renderView();
   if (!changed) return;
-  if (selected >= 0 && name !== "edit") shownNode(selected)?.scrollIntoView({ block: "center" });
+  if (selected >= 0 && shownNode(selected)) shownNode(selected).scrollIntoView({ block: "center" });
   else window.scrollTo(0, 0);
   if (name === "tokens" && split) splitApart();
 }
@@ -659,7 +679,7 @@ function setTheme(theme) {
     "aria-label",
     `Switch to ${theme === "dark" ? "light" : "dark"} theme`,
   );
-  $('meta[name="theme-color"]').content = theme === "dark" ? "#141b41" : "#edf1f8";
+  $('meta[name="theme-color"]').content = theme === "dark" ? "#0c2620" : "#f5f8f3";
 }
 
 for (const [kind, label] of kinds) {
@@ -688,7 +708,7 @@ $(".views").addEventListener("keydown", (event) => {
   if (!direction) return;
   event.preventDefault();
   const index = viewNames.findIndex((name) => event.target.id === `tab-${name}`);
-  $(`#tab-${viewNames[(index + direction + 3) % 3]}`).focus();
+  $(`#tab-${viewNames[(index + direction + viewNames.length) % viewNames.length]}`).focus();
 });
 
 editor.addEventListener("input", () => {

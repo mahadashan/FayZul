@@ -24,11 +24,13 @@ the UI at <http://127.0.0.1:4173>. Keep the terminal running while you use the
 page; press `Ctrl+C` to stop the server. No npm packages or external services
 are required.
 
-The page is a single sheet of code with three views:
+The page is a single sheet of code with four views:
 
 - **Edit**: write FayZul. The lexer runs as you type and colours each token.
 - **Tokens**: the same code, split apart, with the token type under each lexeme.
   Comments stay visible but faded, because the lexer skips them.
+- **DFA**: the automaton behind the lexer, built as it reads your code. Each
+  state and transition is drawn the first time a character needs it.
 - **Table**: every token with its lexeme, type, line, and column.
 
 Select any token to read about it in the bar at the bottom, including the Urdu

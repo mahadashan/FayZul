@@ -3,9 +3,10 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#edf1f8" />
+    <meta name="theme-color" content="#f5f8f3" />
     <title>FayZul Lexer</title>
     <link rel="stylesheet" href="/styles.css" />
+    <script src="/dfa.js" defer></script>
     <script src="/app.js" defer></script>
   </head>
   <body>
@@ -30,6 +31,7 @@
         <button id="tab-tokens" type="button" role="tab" aria-controls="view-tokens">
           Tokens <span class="count" id="token-count"></span>
         </button>
+        <button id="tab-dfa" type="button" role="tab" aria-controls="view-dfa">DFA</button>
         <button id="tab-table" type="button" role="tab" aria-controls="view-table">Table</button>
       </div>
       <button class="error-jump" id="error-jump" type="button" hidden></button>
@@ -64,6 +66,31 @@
         aria-labelledby="tab-tokens"
         hidden
       ></section>
+
+      <section class="dfa" id="view-dfa" role="tabpanel" aria-labelledby="tab-dfa" hidden>
+        <div class="dfa-bar">
+          <div class="dfa-tape" id="dfa-tape"></div>
+          <div class="dfa-controls">
+            <button class="solid" id="dfa-play" type="button">Play</button>
+            <button class="quiet" id="dfa-step" type="button">Next character</button>
+            <button class="quiet" id="dfa-finish" type="button">Skip to end</button>
+          </div>
+        </div>
+        <div class="dfa-scroll">
+          <svg
+            id="dfa-board"
+            viewBox="0 0 1000 456"
+            role="img"
+            aria-label="State diagram of the lexer, built from the characters in your code"
+          ></svg>
+        </div>
+        <p class="dfa-note">
+          <strong id="dfa-progress"></strong>
+          Only the parts your code needs are drawn. A token can end at any state with a double
+          outline. A finished word is then looked up in the reserved word list, and if it isn’t
+          there it is an Identifier. Comments are read and thrown away.
+        </p>
+      </section>
 
       <section class="sheet" id="view-table" role="tabpanel" aria-labelledby="tab-table" hidden>
         <table>
