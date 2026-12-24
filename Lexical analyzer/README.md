@@ -24,10 +24,22 @@ the UI at <http://127.0.0.1:4173>. Keep the terminal running while you use the
 page; press `Ctrl+C` to stop the server. No npm packages or external services
 are required.
 
-In the UI, edit source or open a `.fz` file, then choose **Run lexer** (or press
-`Ctrl+Enter`). View tokens, the symbol table, and lexical errors in separate
-tabs. Use the theme button in the title bar to switch between dark and light
-themes; your choice is remembered in the browser.
+The page is a single sheet of code with three views:
+
+- **Edit**: write FayZul. The lexer runs as you type and colours each token.
+- **Tokens**: the same code, split apart, with the token type under each lexeme.
+  Comments stay visible but faded, because the lexer skips them.
+- **Table**: every token with its lexeme, type, line, and column.
+
+Select any token to read about it in the bar at the bottom, including the Urdu
+word behind each reserved word. Use the arrow keys to step through the tokens
+in the order the lexer reads them. The coloured labels at the top highlight one
+kind of token. Errors are marked in red where they occur and listed below the
+code, followed by the symbol table.
+
+`Ctrl+Enter` opens the Tokens view and `Esc` returns to Edit. The page follows
+your system's light or dark theme until you choose one. Fonts are bundled in
+`web/fonts` (SIL Open Font License), so the page works offline.
 
 ## Build and test
 
