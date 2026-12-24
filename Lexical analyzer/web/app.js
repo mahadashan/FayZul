@@ -23,292 +23,745 @@ jafabTafak (i chofotafaHafai n) {
 // C++: }
 }`;
 
-const sourceEditor = document.querySelector("#source");
-const lineNumbers = document.querySelector("#line-numbers");
-const analyzeButton = document.querySelector("#analyze");
-const status = document.querySelector("#run-status");
-const statusLed = document.querySelector(".status-led");
-const resultIndicator = document.querySelector("#result-indicator");
-const errorCard = document.querySelector("#error-card");
-const errorMessage = document.querySelector("#error-message");
-const tokenRows = document.querySelector("#token-rows");
-const symbolRows = document.querySelector("#symbol-rows");
-const errorRows = document.querySelector("#error-rows");
-const tokensEmpty = document.querySelector("#tokens-empty");
-const symbolsEmpty = document.querySelector("#symbols-empty");
-const errorsEmpty = document.querySelector("#errors-empty");
-const tokensView = document.querySelector("#tokens-view");
-const symbolsView = document.querySelector("#symbols-view");
-const errorsView = document.querySelector("#errors-view");
-const tokensTab = document.querySelector("#tokens-tab");
-const symbolsTab = document.querySelector("#symbols-tab");
-const errorsTab = document.querySelector("#errors-tab");
-const themeToggle = document.querySelector("#theme-toggle");
-const cursorPosition = document.querySelector("#cursor-position");
+// The Urdu behind each reserved word: [Urdu, romanised, literal sense, job in FayZul].
+const words = {
+  difikhkhafa: ["دکھا", "dikha", "show", "prints values"],
+  bafas: ["بس", "bas", "enough", "ends the printed line"],
+  rafkkhafo: ["رکھو", "rakho", "keep", "declares a variable"],
+  kefeBafarrafabafar: ["کے برابر", "ke barabar", "equal to", "assigns the value before it"],
+  afagafar: ["اگر", "agar", "if", "starts a condition"],
+  wafarnafa: ["ورنہ", "warna", "otherwise", "starts the else branch"],
+  jafabTafak: ["جب تک", "jab tak", "as long as", "starts a while loop"],
+  Rufukufo: ["رکو", "ruko", "stop", "breaks out of a loop"],
+  chafalnayDafo: ["چلنے دو", "chalnay do", "let it run", "continues with the next turn of a loop"],
+  kafaam: ["کام", "kaam", "work", "declares a function"],
+  Wafapafas: ["واپس", "wapas", "back", "returns from a function"],
+  Safach: ["سچ", "sach", "truth", "the value true"],
+  Jhufoot: ["جھوٹ", "jhoot", "lie", "the value false"],
+  Khafalafi: ["خالی", "khali", "empty", "the null value"],
+  bafaraHafai: ["بڑا ہے", "bara hai", "is bigger", "same as > in C++"],
+  chofotafaHafai: ["چھوٹا ہے", "chota hai", "is smaller", "same as < in C++"],
+  bafarrafabafarHafai: ["برابر ہے", "barabar hai", "is equal", "same as == in C++"],
+  bafarafaYafaBafarrafabafarHafai: ["بڑا یا برابر ہے", "bara ya barabar hai", "is bigger or equal", "same as >= in C++"],
+  chofotafaYafaBafarrafabafarHafai: ["چھوٹا یا برابر ہے", "chota ya barabar hai", "is smaller or equal", "same as <= in C++"],
+  mufukhtafalafifHafai: ["مختلف ہے", "mukhtalif hai", "is different", "same as != in C++"],
+  Afaur: ["اور", "aur", "and", "same as && in C++"],
+  Yafa: ["یا", "ya", "or", "same as || in C++"],
+  Nafain: ["نہیں", "nahin", "no", "same as ! in C++"],
+};
 
-function updateLineNumbers() {
-  const lines = Math.max(1, sourceEditor.value.split("\n").length);
-  lineNumbers.textContent = Array.from(
-    { length: lines },
-    (_, index) => index + 1,
-  ).join("\n");
-  document.querySelector("#source-meta").textContent =
-    `FayZul · ${sourceEditor.value.length.toLocaleString()} characters`;
-  updateCursorPosition();
+const kinds = [
+  ["keyword", "Keywords"],
+  ["operator", "Operators"],
+  ["identifier", "Identifiers"],
+  ["literal", "Literals"],
+  ["punctuation", "Punctuation"],
+];
+
+const kindByType = {
+  Identifier: "identifier",
+  String: "literal",
+  Number: "literal",
+  BoolTrue: "literal",
+  BoolFalse: "literal",
+  Null: "literal",
+  Plus: "operator",
+  Minus: "operator",
+  Multiply: "operator",
+  Divide: "operator",
+  Modulo: "operator",
+  LeftParen: "punctuation",
+  RightParen: "punctuation",
+  LeftBrace: "punctuation",
+  RightBrace: "punctuation",
+  Semicolon: "punctuation",
+  Comma: "punctuation",
+  EndOfFile: "end",
+};
+
+const notesByType = {
+  String: "Text between double quotes",
+  Number: "A number written in the code",
+  Plus: "Adds two values",
+  Minus: "Subtracts the second value from the first",
+  Multiply: "Multiplies two values",
+  Divide: "Divides the first value by the second",
+  Modulo: "Gives the remainder of a division",
+  LeftParen: "Opens a group, condition, or argument list",
+  RightParen: "Closes a group, condition, or argument list",
+  LeftBrace: "Opens a block",
+  RightBrace: "Closes a block",
+  Semicolon: "Ends a statement",
+  Comma: "Separates arguments",
+  EndOfFile: "The lexer adds this when the source runs out",
+};
+
+const maxInkedPieces = 5000;
+const maxSplitPieces = 2000;
+const $ = (selector) => document.querySelector(selector);
+const editor = $("#source");
+const ink = $("#ink");
+const tokensView = $("#view-tokens");
+const reader = $("#reader");
+const viewNames = ["edit", "tokens", "table"];
+
+// `pieces` are the tokens and errors in reading order, each tied to its place
+// in `text`, the source they were read from.
+let text = "";
+let pieces = [];
+let symbols = [];
+let selected = -1;
+let view = "";
+let latestRequest = 0;
+let pendingTimer = 0;
+let pendingRead = Promise.resolve();
+
+function element(tag, className, content) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (content !== undefined) node.textContent = content;
+  return node;
 }
 
-function updateCursorPosition() {
-  const precedingText = sourceEditor.value.slice(0, sourceEditor.selectionStart);
-  const lines = precedingText.split("\n");
-  cursorPosition.textContent =
-    `Ln ${lines.length}, Col ${lines[lines.length - 1].length + 1}`;
-}
+const plural = (count, noun) => `${count} ${noun}${count === 1 ? "" : "s"}`;
+const isError = (piece) => piece.kind === "error";
+const kindOf = (type) =>
+  kindByType[type] || (type.startsWith("Op") ? "operator" : "keyword");
+const visible = (lexeme) => lexeme.replace(/\n/g, "\\n").replace(/\t/g, "\\t");
 
-function setStatus(message, state) {
-  status.textContent = message;
-  statusLed.className = `status-led ${state || ""}`.trim();
-}
+/* ---------- Reading the source ---------- */
 
-function setTheme(theme) {
-  document.documentElement.dataset.theme = theme;
-  const nextTheme = theme === "dark" ? "light" : "dark";
-  themeToggle.setAttribute("aria-label", `Switch to ${nextTheme} theme`);
-  themeToggle.title = `Switch to ${nextTheme} theme`;
-  themeToggle.querySelector(".theme-icon").textContent =
-    theme === "dark" ? "☼" : "☾";
-  document
-    .querySelector('meta[name="theme-color"]')
-    .setAttribute("content", theme === "dark" ? "#1e1e1e" : "#f3f3f3");
-  localStorage.setItem("fayzul-lexer-theme", theme);
-}
-
-function setFileName(fileName) {
-  for (const selector of [".active-file", ".file-label"]) {
-    const container = document.querySelector(selector);
-    const glyph = document.createElement("span");
-    glyph.className = "file-glyph";
-    glyph.textContent = "ƒ";
-    container.replaceChildren(glyph, document.createTextNode(` ${fileName}`));
+// The C++ lexer counts columns in UTF-8 bytes; the page works in UTF-16 units.
+function createLocator(source) {
+  const lines = source.split("\n");
+  const starts = [];
+  let start = 0;
+  for (const line of lines) {
+    starts.push(start);
+    start += line.length + 1;
   }
-  document.querySelector(".breadcrumbs strong").textContent = fileName;
-}
-
-function setResultView(view) {
-  const views = {
-    tokens: [tokensTab, tokensView],
-    symbols: [symbolsTab, symbolsView],
-    errors: [errorsTab, errorsView],
+  return (line, column) => {
+    const content = lines[line - 1] ?? "";
+    let index = 0;
+    let bytes = 1;
+    while (index < content.length) {
+      const code = content.codePointAt(index);
+      bytes += code < 0x80 ? 1 : code < 0x800 ? 2 : code < 0x10000 ? 3 : 4;
+      if (bytes > column) break;
+      index += code > 0xffff ? 2 : 1;
+    }
+    return starts[line - 1] + index;
   };
-  for (const [name, [tab, panel]] of Object.entries(views)) {
-    const selected = name === view;
-    tab.classList.toggle("is-active", selected);
-    tab.setAttribute("aria-selected", String(selected));
-    panel.hidden = !selected;
+}
+
+function lineEnd(source, start) {
+  const end = source.indexOf("\n", start);
+  return end === -1 ? source.length : end;
+}
+
+// A string's lexeme has its escapes resolved, so its length in the source has
+// to be found by reading up to the closing quote.
+function stringEnd(source, start) {
+  let index = start + 1;
+  while (index < source.length && source[index] !== '"') {
+    index += source[index] === "\\" ? 2 : 1;
   }
+  return Math.min(index + 1, source.length);
 }
 
-function createCell(text, className) {
-  const cell = document.createElement("td");
-  if (className) cell.className = className;
-  cell.textContent = text;
-  return cell;
-}
+function buildPieces(source, result) {
+  const locate = createLocator(source);
+  const found = result.tokens.map((token) => {
+    const start = locate(token.line, token.column);
+    const end =
+      token.type === "String"
+        ? stringEnd(source, start)
+        : start + token.lexeme.length;
+    return { ...token, kind: kindOf(token.type), start, end };
+  });
 
-function renderTokens(tokens) {
-  tokenRows.replaceChildren();
-  for (const token of tokens) {
-    const row = document.createElement("tr");
-    const type = createCell("", "token-type-cell");
-    const badge = document.createElement("span");
-    badge.className = "token-badge";
-    badge.textContent = token.type;
-    type.append(badge);
-    row.append(type);
-    row.append(createCell(token.lexeme, "lexeme-cell"));
-    row.append(createCell(`${token.line}:${token.column}`, "location-cell"));
-    tokenRows.append(row);
+  const errorStarts = new Set();
+  for (const error of result.errors) {
+    const start = locate(error.line, error.column);
+    // One non-ASCII character is several bytes, and the lexer reports each.
+    if (errorStarts.has(start)) continue;
+    errorStarts.add(start);
+    const unknown = error.message.startsWith("Unknown character");
+    const character = String.fromCodePoint(source.codePointAt(start) ?? 32);
+    const end = unknown ? start + character.length : lineEnd(source, start);
+    found.push({
+      kind: "error",
+      type: unknown ? "Unknown character" : error.message,
+      lexeme: source.slice(start, end),
+      line: error.line,
+      column: error.column,
+      start,
+      end,
+    });
   }
-  tokensEmpty.hidden = tokens.length !== 0;
+  return found.sort((a, b) => a.start - b.start);
 }
 
-function renderSymbols(symbols) {
-  symbolRows.replaceChildren();
-  for (const symbol of symbols) {
-    const row = document.createElement("tr");
-    row.append(createCell(symbol.name, "symbol-name-cell"));
-    row.append(createCell(String(symbol.occurrences.length), "count-cell"));
-    row.append(
-      createCell(
-        symbol.occurrences
-          .map((occurrence) => `${occurrence.line}:${occurrence.column}`)
-          .join(", "),
-        "location-cell",
-      ),
-    );
-    symbolRows.append(row);
-  }
-  symbolsEmpty.hidden = symbols.length !== 0;
-}
-
-function renderErrors(errors) {
-  errorRows.replaceChildren();
-  for (const error of errors) {
-    const row = document.createElement("tr");
-    row.append(createCell(String(error.line), "location-cell"));
-    row.append(createCell(String(error.column), "location-cell"));
-    row.append(createCell(error.message, "error-message-cell"));
-    errorRows.append(row);
-  }
-  errorsEmpty.hidden = errors.length !== 0;
-}
-
-function resetResults() {
-  renderTokens([]);
-  renderSymbols([]);
-  renderErrors([]);
-  document.querySelector("#token-count").textContent = "—";
-  document.querySelector("#symbol-count").textContent = "—";
-  document.querySelector("#error-count").textContent = "—";
-  document.querySelector("#tokens-tab-count").textContent = "0";
-  document.querySelector("#symbols-tab-count").textContent = "0";
-  document.querySelector("#errors-tab-count").textContent = "0";
-  errorCard.hidden = true;
-  resultIndicator.textContent = "Waiting";
-}
-
-async function analyzeSource() {
-  analyzeButton.disabled = true;
-  analyzeButton.querySelector("span:nth-child(2)").textContent = "Analyzing…";
-  errorCard.hidden = true;
-  resultIndicator.textContent = "Analyzing";
-  setStatus("Analyzing source", "is-running");
-
+async function readSource() {
+  const request = ++latestRequest;
+  const source = editor.value;
   try {
     const response = await fetch("/api/tokenize", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ source: sourceEditor.value }),
+      body: JSON.stringify({ source }),
     });
     const result = await response.json();
-
+    if (request !== latestRequest) return;
     if (!response.ok) {
-      resetResults();
-      errorMessage.textContent = result.error || "Could not analyze the source.";
-      errorCard.hidden = false;
-      resultIndicator.textContent = "Error";
-      setStatus("Lexical error", "has-error");
-      setResultView("tokens");
+      showNotice(result.error || "The lexer could not read this source.");
       return;
     }
-
-    renderTokens(result.tokens);
-    renderSymbols(result.symbols);
-    renderErrors(result.errors);
-    document.querySelector("#token-count").textContent = String(
-      result.tokens.length,
+    showNotice("");
+    text = source;
+    pieces = buildPieces(source, result);
+    symbols = result.symbols;
+    selected = -1;
+    render();
+    if (view === "edit") selectAtCaret();
+  } catch {
+    if (request !== latestRequest) return;
+    showNotice(
+      "Can’t reach the lexer. Check that node server.js is still running, then try again.",
     );
-    document.querySelector("#symbol-count").textContent = String(
-      result.symbols.length,
-    );
-    document.querySelector("#error-count").textContent = String(
-      result.errors.length,
-    );
-    document.querySelector("#tokens-tab-count").textContent = String(
-      result.tokens.length,
-    );
-    document.querySelector("#symbols-tab-count").textContent = String(
-      result.symbols.length,
-    );
-    document.querySelector("#errors-tab-count").textContent = String(
-      result.errors.length,
-    );
-    document.querySelector("#line-count").textContent = String(
-      Math.max(1, sourceEditor.value.split("\n").length),
-    );
-    if (result.errors.length !== 0) {
-      resultIndicator.textContent = "Errors";
-      setStatus(`${result.errors.length} lexical error(s)`, "has-error");
-      setResultView("errors");
-    } else {
-      resultIndicator.textContent = "Complete";
-      setStatus("Analysis complete", "is-success");
-      setResultView("tokens");
-    }
-  } catch (error) {
-    resetResults();
-    errorMessage.textContent =
-      error instanceof Error ? error.message : "Could not reach the lexer.";
-    errorCard.hidden = false;
-    resultIndicator.textContent = "Unavailable";
-    setStatus("Could not reach the lexer", "has-error");
-  } finally {
-    analyzeButton.disabled = false;
-    analyzeButton.querySelector("span:nth-child(2)").textContent =
-      "Run lexer";
   }
 }
 
-document.querySelector("#open-file").addEventListener("click", () => {
-  document.querySelector("#file-input").click();
-});
+function readNow() {
+  clearTimeout(pendingTimer);
+  pendingTimer = 0;
+  pendingRead = readSource();
+  return pendingRead;
+}
 
-document.querySelector("#file-input").addEventListener("change", async (event) => {
-  const [file] = event.target.files;
-  if (!file) return;
-  try {
-    sourceEditor.value = await file.text();
-    setFileName(file.name);
-    updateLineNumbers();
-    setStatus(`Loaded ${file.name}`, "");
-    resetResults();
-  } catch {
-    setStatus("Could not read the file", "has-error");
+function readSoon() {
+  clearTimeout(pendingTimer);
+  pendingTimer = setTimeout(readNow, 180);
+}
+
+function showNotice(message) {
+  $("#notice").textContent = message;
+  $("#notice").hidden = !message;
+}
+
+/* ---------- Drawing ---------- */
+
+function render() {
+  const errors = pieces.filter(isError);
+  $("#token-count").textContent = pieces.length - errors.length;
+  $("#error-jump").hidden = errors.length === 0;
+  $("#error-jump").textContent = plural(errors.length, "error");
+  renderKey();
+  renderErrors();
+  renderSymbols();
+  renderView();
+  renderReader();
+}
+
+function renderView() {
+  if (view === "edit") renderInk();
+  if (view === "tokens") renderTokens();
+  if (view === "table") renderTable();
+  markSelection();
+}
+
+function renderKey() {
+  for (const [kind] of kinds) {
+    $(`#key [data-kind="${kind}"] .count`).textContent = pieces.filter(
+      (piece) => piece.kind === kind,
+    ).length;
   }
-  event.target.value = "";
+}
+
+function renderInk() {
+  const source = editor.value;
+  const lineCount = source.split("\n").length;
+  $("#line-numbers").textContent = Array.from(
+    { length: lineCount },
+    (_, index) => index + 1,
+  ).join("\n");
+
+  // While a new reading is on its way, keep colouring the text on either side
+  // of the edit, so typing does not make the page flicker.
+  let before = 0;
+  const shortest = Math.min(source.length, text.length);
+  while (before < shortest && source[before] === text[before]) before += 1;
+  let after = 0;
+  while (
+    after < shortest - before &&
+    source[source.length - 1 - after] === text[text.length - 1 - after]
+  ) {
+    after += 1;
+  }
+  const shift = source.length - text.length;
+
+  const fragment = document.createDocumentFragment();
+  let position = 0;
+  for (const piece of pieces.length > maxInkedPieces ? [] : pieces) {
+    if (piece.start === piece.end) continue;
+    let { start, end } = piece;
+    if (start >= text.length - after) {
+      start += shift;
+      end += shift;
+    } else if (end > before) {
+      continue;
+    }
+    fragment.append(source.slice(position, start));
+    const span = element("span", "", source.slice(start, end));
+    span.dataset.kind = piece.kind;
+    fragment.append(span);
+    position = end;
+  }
+  // The trailing newline gives a final empty line its height.
+  fragment.append(`${source.slice(position)}\n`);
+  ink.replaceChildren(fragment);
+}
+
+function indentWidth(line) {
+  let width = 0;
+  for (const character of line) {
+    if (character === "\t") width += 4 - (width % 4);
+    else if (character === " ") width += 1;
+    else break;
+  }
+  return width;
+}
+
+function renderTokens() {
+  const fragment = document.createDocumentFragment();
+  let lineStart = 0;
+  let next = 0;
+  text.split("\n").forEach((line, index) => {
+    const end = lineStart + line.length;
+    const row = element("div", "line");
+    const content = element("div", "line-tokens");
+    content.style.paddingLeft = `min(${indentWidth(line)}ch, 20vw)`;
+    let position = lineStart;
+    while (next < pieces.length && pieces[next].start <= end) {
+      const piece = pieces[next];
+      const button = element("button", "token");
+      button.type = "button";
+      button.tabIndex = -1;
+      button.dataset.kind = piece.kind;
+      button.dataset.index = next;
+      button.append(
+        element("span", "lexeme", text.slice(piece.start, piece.end) || " "),
+        element("span", "type", piece.type),
+      );
+      content.append(button);
+      position = piece.end;
+      next += 1;
+    }
+    const skipped = text.slice(position, end).trim();
+    if (skipped) {
+      const remark = element("span", "remark", skipped);
+      remark.title = "Comment, skipped by the lexer";
+      const last = content.lastElementChild;
+      if (last?.dataset.kind === "end") last.before(remark);
+      else content.append(remark);
+    }
+    if (!content.childElementCount) row.classList.add("is-blank");
+    else if (!content.querySelector(".token")) row.classList.add("is-remark");
+    row.append(element("span", "line-number", index + 1), content);
+    fragment.append(row);
+    lineStart = end + 1;
+  });
+  tokensView.replaceChildren(fragment);
+}
+
+function renderTable() {
+  const fragment = document.createDocumentFragment();
+  let number = 0;
+  pieces.forEach((piece, index) => {
+    if (isError(piece)) return;
+    number += 1;
+    const row = element("tr");
+    row.dataset.kind = piece.kind;
+    row.dataset.index = index;
+    const lexeme = element("td");
+    const button = element("button", "lexeme-link", visible(piece.lexeme) || "(end)");
+    button.type = "button";
+    lexeme.append(button);
+    row.append(
+      element("td", "num", number),
+      lexeme,
+      element("td", "", piece.type),
+      element("td", "num", piece.line),
+      element("td", "num", piece.column),
+    );
+    fragment.append(row);
+  });
+  $("#token-rows").replaceChildren(fragment);
+}
+
+function renderErrors() {
+  $("#errors").hidden = !pieces.some(isError);
+  $("#error-list").replaceChildren(
+    ...pieces.filter(isError).map((piece) => {
+      const item = element("li");
+      const button = element(
+        "button",
+        "",
+        `Line ${piece.line}, column ${piece.column}: ${piece.type} ${piece.lexeme}`,
+      );
+      button.type = "button";
+      button.addEventListener("click", () => goTo(pieces.indexOf(piece)));
+      item.append(button);
+      return item;
+    }),
+  );
+}
+
+function renderSymbols() {
+  $("#symbols-empty").hidden = symbols.length !== 0;
+  $("#symbols-table").hidden = symbols.length === 0;
+  const indexByPlace = new Map(
+    pieces.map((piece, index) => [`${piece.line}:${piece.column}`, index]),
+  );
+  $("#symbol-rows").replaceChildren(
+    ...symbols.map((symbol) => {
+      const row = element("tr");
+      row.dataset.kind = "identifier";
+      const places = element("div", "places");
+      for (const { line, column } of symbol.occurrences) {
+        const place = `${line}:${column}`;
+        const button = element("button", "", place);
+        button.type = "button";
+        button.addEventListener("click", () => goTo(indexByPlace.get(place)));
+        places.append(button);
+      }
+      const cell = element("td");
+      cell.append(places);
+      const name = element("td");
+      name.append(element("span", "lexeme-link", symbol.name));
+      row.append(name, element("td", "num", symbol.occurrences.length), cell);
+      return row;
+    }),
+  );
+}
+
+/* ---------- The selected token ---------- */
+
+function describe(piece) {
+  const word = words[piece.lexeme];
+  if (word) return `${word[1]}, “${word[2]}”: ${word[3]}`;
+  if (piece.kind === "identifier") {
+    const symbol = symbols.find(({ name }) => name === piece.lexeme);
+    return `A name you chose, used ${plural(symbol.occurrences.length, "time")}`;
+  }
+  if (isError(piece)) {
+    if (piece.type === "Unknown character") {
+      return "FayZul has no use for this character. Remove it.";
+    }
+    return piece.type.startsWith("Escape")
+      ? "Finish the escape and close the string."
+      : "Close the string with \" before the line ends.";
+  }
+  return notesByType[piece.type] || "";
+}
+
+function renderReader() {
+  const piece = pieces[selected];
+  $("#previous").disabled = selected <= 0;
+  $("#next").disabled = selected >= pieces.length - 1;
+  if (!piece) {
+    reader.replaceChildren(
+      element("p", "", "Select a token to see what it means, or step through them in the order the lexer reads them."),
+    );
+    return;
+  }
+
+  const parts = [element("p", "reader-lexeme", visible(piece.lexeme) || "(end)")];
+  const word = words[piece.lexeme];
+  if (word) {
+    const urdu = element("p", "reader-urdu", word[0]);
+    urdu.lang = "ur";
+    urdu.dir = "rtl";
+    parts.push(urdu);
+  }
+  const note = element("p", "reader-note");
+  note.append(element("strong", "", piece.type), element("span", "", describe(piece)));
+  const place = element("p", "reader-place", `Line ${piece.line}, column ${piece.column} `);
+  if (!isError(piece)) {
+    const tokens = pieces.filter((other) => !isError(other));
+    place.append(
+      element("span", "", `Token ${tokens.indexOf(piece) + 1} of ${tokens.length}`),
+    );
+  }
+  reader.replaceChildren(...parts, note, place);
+}
+
+function shownNode(index) {
+  if (view === "tokens") return tokensView.querySelector(`[data-index="${index}"]`);
+  if (view === "table") return $(`#token-rows [data-index="${index}"]`);
+  return null;
+}
+
+function markSelection() {
+  const name = pieces[selected]?.kind === "identifier" ? pieces[selected].lexeme : null;
+  const container = view === "tokens" ? tokensView : $("#token-rows");
+  for (const node of container.querySelectorAll("[data-index]")) {
+    const index = Number(node.dataset.index);
+    const piece = pieces[index];
+    if (!piece) continue;
+    node.classList.toggle("is-selected", index === selected);
+    node.classList.toggle(
+      "is-same",
+      index !== selected && name !== null && piece.kind === "identifier" && piece.lexeme === name,
+    );
+    // Only one token is in the tab order; arrow keys reach the rest.
+    if (view === "tokens") node.tabIndex = index === Math.max(selected, 0) ? 0 : -1;
+  }
+}
+
+function select(index, { reveal = false, focus = false } = {}) {
+  if (index < -1 || index >= pieces.length || index === undefined) return;
+  selected = index;
+  markSelection();
+  renderReader();
+  const piece = pieces[index];
+  if (!piece) return;
+  if (view === "edit" && reveal) {
+    editor.focus({ preventScroll: true });
+    editor.setSelectionRange(piece.start, piece.end);
+    const lineHeight = parseFloat(getComputedStyle(editor).lineHeight);
+    const top = editor.getBoundingClientRect().top + (piece.line - 1) * lineHeight;
+    if (top < 100 || top > window.innerHeight - 160) {
+      window.scrollBy({ top: top - window.innerHeight / 2 });
+    }
+    return;
+  }
+  const node = shownNode(index);
+  if (focus) node?.focus({ preventScroll: true });
+  if (reveal) node?.scrollIntoView({ block: "nearest" });
+}
+
+// Errors are not rows in the table, so show them where they happened.
+function goTo(index) {
+  if (view === "table" && isError(pieces[index])) setView("tokens", { split: false });
+  select(index, { reveal: true, focus: true });
+}
+
+function step(direction, options) {
+  let index = selected + direction;
+  while (view === "table" && pieces[index] && isError(pieces[index])) index += direction;
+  if (pieces[index]) select(index, { reveal: true, ...options });
+}
+
+function selectAtCaret() {
+  if (editor.value !== text) return;
+  const caret = editor.selectionStart;
+  // Between two touching tokens, prefer the one the caret is in front of.
+  let index = pieces.findIndex((piece) => piece.start <= caret && caret < piece.end);
+  if (index === -1) index = pieces.findIndex((piece) => piece.end === caret && piece.start < caret);
+  if (index !== selected) select(index);
+}
+
+/* ---------- Views ---------- */
+
+function setView(name, { split = true } = {}) {
+  const changed = view !== name;
+  view = name;
+  for (const other of viewNames) {
+    const tab = $(`#tab-${other}`);
+    tab.setAttribute("aria-selected", String(other === name));
+    tab.tabIndex = other === name ? 0 : -1;
+    $(`#view-${other}`).hidden = other !== name;
+  }
+  renderView();
+  if (!changed) return;
+  if (selected >= 0 && name !== "edit") shownNode(selected)?.scrollIntoView({ block: "center" });
+  else window.scrollTo(0, 0);
+  if (name === "tokens" && split) splitApart();
+}
+
+async function openView(name) {
+  if (name !== "edit") await (pendingTimer ? readNow() : pendingRead);
+  setView(name);
+  if (name === "edit") {
+    if (pieces[selected]) select(selected, { reveal: true });
+    else editor.focus({ preventScroll: true });
+  }
+}
+
+// Start every token where it sat in the plain source, then let them part in
+// reading order: the lexer's job, made visible.
+function splitApart() {
+  if (pieces.length > maxSplitPieces) return;
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  tokensView.classList.add("is-splitting");
+  const sheet = tokensView.getBoundingClientRect();
+  const rootSize = parseFloat(getComputedStyle(document.documentElement).fontSize);
+  const lineHeight = 1.875 * rootSize;
+  const probe = element("span", "lexeme", "0".repeat(100));
+  probe.style.cssText = "position:absolute;padding:0;white-space:pre;visibility:hidden";
+  tokensView.append(probe);
+  const characterWidth = probe.getBoundingClientRect().width / 100;
+  probe.remove();
+  const firstToken = tokensView.querySelector(".line-tokens");
+  const origin = firstToken ? firstToken.getBoundingClientRect().left : sheet.left;
+
+  const onScreen = [...tokensView.querySelectorAll(".token")]
+    .map((node) => [node, node.getBoundingClientRect()])
+    .filter(([, box]) => box.bottom > 0 && box.top < window.innerHeight);
+  const gap = Math.min(14, 900 / onScreen.length);
+
+  const animations = onScreen.map(([node, box], order) => {
+    const piece = pieces[Number(node.dataset.index)];
+    const lineStart = text.lastIndexOf("\n", piece.start - 1) + 1;
+    const line = text.slice(lineStart, piece.start);
+    const indent = line.length - line.trimStart().length;
+    const column = indentWidth(line) + line.length - indent;
+    const x = origin + column * characterWidth - box.left;
+    const y = sheet.top + (piece.line - 1) * lineHeight - box.top;
+    const timing = { duration: 420, delay: 120 + order * gap, fill: "backwards" };
+    const move = node.animate(
+      [{ transform: `translate(${x}px, ${y}px)` }, { transform: "none" }],
+      { ...timing, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" },
+    );
+    node.lastElementChild.animate(
+      [{ opacity: 0 }, { opacity: 0, offset: 0.5 }, { opacity: 1 }],
+      timing,
+    );
+    return move.finished;
+  });
+  // Redrawing mid-flight cancels the animations, so settle rather than resolve.
+  Promise.allSettled(animations).then(() =>
+    tokensView.classList.remove("is-splitting"),
+  );
+  for (const remark of tokensView.querySelectorAll(".remark")) {
+    remark.animate([{ opacity: 0 }, { opacity: 1 }], {
+      duration: 400,
+      delay: 120 + onScreen.length * gap,
+      fill: "backwards",
+    });
+  }
+}
+
+/* ---------- Page actions ---------- */
+
+async function loadSource(source, fileName) {
+  editor.value = source;
+  editor.setSelectionRange(0, 0);
+  $("#file-name").textContent = fileName;
+  await readNow();
+}
+
+function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  $("#theme-toggle").textContent = theme === "dark" ? "Light" : "Dark";
+  $("#theme-toggle").setAttribute(
+    "aria-label",
+    `Switch to ${theme === "dark" ? "light" : "dark"} theme`,
+  );
+  $('meta[name="theme-color"]').content = theme === "dark" ? "#141b41" : "#edf1f8";
+}
+
+for (const [kind, label] of kinds) {
+  const button = element("button", "", label);
+  button.type = "button";
+  button.dataset.kind = kind;
+  button.setAttribute("aria-pressed", "false");
+  button.append(element("span", "count"));
+  button.addEventListener("click", () => {
+    const active = document.body.dataset.focus === kind;
+    if (active) delete document.body.dataset.focus;
+    else document.body.dataset.focus = kind;
+    for (const other of $("#key").children) {
+      other.setAttribute("aria-pressed", String(!active && other === button));
+    }
+  });
+  $("#key").append(button);
+}
+
+for (const name of viewNames) {
+  $(`#tab-${name}`).addEventListener("click", () => openView(name));
+}
+
+$(".views").addEventListener("keydown", (event) => {
+  const direction = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
+  if (!direction) return;
+  event.preventDefault();
+  const index = viewNames.findIndex((name) => event.target.id === `tab-${name}`);
+  $(`#tab-${viewNames[(index + direction + 3) % 3]}`).focus();
 });
 
-document.querySelector("#load-example").addEventListener("click", () => {
-  sourceEditor.value = exampleSource;
-  setFileName("example.fz");
-  updateLineNumbers();
-  setResultView("tokens");
-  analyzeSource();
+editor.addEventListener("input", () => {
+  renderInk();
+  readSoon();
+});
+for (const type of ["click", "keyup"]) editor.addEventListener(type, selectAtCaret);
+
+tokensView.addEventListener("click", (event) => {
+  const token = event.target.closest(".token");
+  if (token) select(Number(token.dataset.index));
+});
+tokensView.addEventListener("dblclick", () => openView("edit"));
+tokensView.addEventListener("keydown", (event) => {
+  const direction = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+  if (!direction) return;
+  event.preventDefault();
+  step(direction, { focus: true });
 });
 
-document.querySelector("#clear-source").addEventListener("click", () => {
-  sourceEditor.value = "";
-  updateLineNumbers();
-  resetResults();
-  setResultView("tokens");
-  setStatus("Ready to analyze", "");
-  sourceEditor.focus();
+$("#token-rows").addEventListener("click", (event) => {
+  const row = event.target.closest("tr");
+  if (row) select(Number(row.dataset.index));
 });
 
-analyzeButton.addEventListener("click", analyzeSource);
-tokensTab.addEventListener("click", () => setResultView("tokens"));
-symbolsTab.addEventListener("click", () => setResultView("symbols"));
-errorsTab.addEventListener("click", () => setResultView("errors"));
-sourceEditor.addEventListener("input", updateLineNumbers);
-sourceEditor.addEventListener("click", updateCursorPosition);
-sourceEditor.addEventListener("keyup", updateCursorPosition);
-sourceEditor.addEventListener("select", updateCursorPosition);
-sourceEditor.addEventListener("scroll", () => {
-  lineNumbers.scrollTop = sourceEditor.scrollTop;
-});
-sourceEditor.addEventListener("keydown", (event) => {
+$("#previous").addEventListener("click", () => step(-1));
+$("#next").addEventListener("click", () => step(1));
+$("#error-jump").addEventListener("click", () => goTo(pieces.findIndex(isError)));
+
+document.addEventListener("keydown", (event) => {
   if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
     event.preventDefault();
-    analyzeSource();
+    openView("tokens");
+  } else if (event.key === "Escape" && view !== "edit") {
+    openView("edit");
   }
 });
-themeToggle.addEventListener("click", () => {
-  const currentTheme = document.documentElement.dataset.theme;
-  setTheme(currentTheme === "dark" ? "light" : "dark");
+
+$("#open-file").addEventListener("click", () => $("#file-input").click());
+$("#file-input").addEventListener("change", async (event) => {
+  const [file] = event.target.files;
+  event.target.value = "";
+  if (!file) return;
+  try {
+    await loadSource(await file.text(), file.name);
+    if (view === "tokens") splitApart();
+  } catch {
+    showNotice(`Can’t read ${file.name}. Check that it is a text file.`);
+  }
+});
+
+$("#load-example").addEventListener("click", async () => {
+  await loadSource(exampleSource, "example.fz");
+  if (view === "tokens") splitApart();
+});
+
+$("#clear-source").addEventListener("click", async () => {
+  setView("edit");
+  await loadSource("", "untitled.fz");
+  editor.focus();
+});
+
+$("#theme-toggle").addEventListener("click", () => {
+  const theme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  setTheme(theme);
+  localStorage.setItem("fayzul-lexer-theme", theme);
 });
 
 setTheme(
-  localStorage.getItem("fayzul-lexer-theme") === "light" ? "light" : "dark",
+  localStorage.getItem("fayzul-lexer-theme") ||
+    (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"),
 );
-sourceEditor.value = exampleSource;
-updateLineNumbers();
-analyzeSource();
+loadSource(exampleSource, "example.fz").then(async () => {
+  await document.fonts.ready;
+  setView("tokens");
+});

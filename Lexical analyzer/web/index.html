@@ -1,237 +1,112 @@
 <!doctype html>
-<html lang="en" data-theme="dark">
+<html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#1e1e1e" />
+    <meta name="theme-color" content="#edf1f8" />
     <title>FayZul Lexer</title>
     <link rel="stylesheet" href="/styles.css" />
     <script src="/app.js" defer></script>
   </head>
   <body>
-    <header class="topbar">
-      <a class="brand" href="/" aria-label="FayZul Lexer home">
-        <span class="brand-mark">fz</span>
-        <span class="brand-name">FayZul</span>
-        <span class="brand-separator"></span>
-        <span class="brand-product">LEXER</span>
-      </a>
-      <div class="topbar-center">
-        <span class="active-file"><span class="file-glyph">ƒ</span> main.fz</span>
-      </div>
-      <div class="topbar-right">
-        <span class="local-badge"><span></span> LOCAL</span>
-        <button
-          class="theme-toggle"
-          id="theme-toggle"
-          type="button"
-          aria-label="Switch to light theme"
-          title="Switch to light theme"
-        >
-          <span class="theme-icon" aria-hidden="true">☼</span>
-        </button>
+    <header class="masthead">
+      <h1 class="brand">
+        <span class="brand-letter" lang="ur" aria-hidden="true">ف</span>
+        FayZul Lexer
+      </h1>
+      <div class="file-actions">
+        <span class="file-name" id="file-name">example.fz</span>
+        <button class="quiet" id="open-file" type="button">Open</button>
+        <input id="file-input" type="file" accept=".fz,text/plain" hidden />
+        <button class="quiet" id="load-example" type="button">Example</button>
+        <button class="quiet" id="clear-source" type="button">Clear</button>
+        <button class="quiet" id="theme-toggle" type="button">Dark</button>
       </div>
     </header>
 
-    <div class="workbench-toolbar">
-      <div class="breadcrumbs" aria-label="Current file">
-        <span>FayZul</span>
-        <span class="breadcrumb-separator">›</span>
-        <strong>main.fz</strong>
-      </div>
-      <div class="toolbar-actions">
-        <button class="tool-button" id="open-file" type="button">
-          <span aria-hidden="true">↥</span> Open
+    <div class="controls">
+      <div class="views" role="tablist" aria-label="Ways to see the source">
+        <button id="tab-edit" type="button" role="tab" aria-controls="view-edit">Edit</button>
+        <button id="tab-tokens" type="button" role="tab" aria-controls="view-tokens">
+          Tokens <span class="count" id="token-count"></span>
         </button>
-        <input id="file-input" type="file" accept=".fz,text/plain" hidden />
-        <button class="tool-button" id="load-example" type="button">Example</button>
-        <button class="tool-button" id="clear-source" type="button">Clear</button>
-        <span class="toolbar-divider"></span>
-        <button class="analyze-button" id="analyze" type="button">
-          <span aria-hidden="true">▶</span>
-          <span>Run lexer</span>
-          <kbd>Ctrl ↵</kbd>
-        </button>
+        <button id="tab-table" type="button" role="tab" aria-controls="view-table">Table</button>
       </div>
+      <button class="error-jump" id="error-jump" type="button" hidden></button>
+      <div class="key" id="key" role="group" aria-label="Highlight one kind of token"></div>
     </div>
 
-    <main class="workbench">
-      <section class="workspace-grid" aria-label="Lexer workbench">
-        <section class="panel editor-panel" aria-labelledby="editor-title">
-          <div class="panel-heading">
-            <div class="panel-title">
-              <span class="panel-icon source-icon" aria-hidden="true">&lt;/&gt;</span>
-              <h1 id="editor-title">SOURCE</h1>
-              <span class="panel-caption">FayZul</span>
-            </div>
-            <span class="file-label"><span class="file-glyph">ƒ</span> main.fz</span>
-          </div>
+    <main>
+      <p class="notice" id="notice" role="alert" hidden></p>
 
-          <div class="editor-shell">
-            <div class="line-numbers" id="line-numbers" aria-hidden="true">1</div>
-            <textarea
-              id="source"
-              aria-label="FayZul source code"
-              spellcheck="false"
-              autocapitalize="off"
-              autocomplete="off"
-              autocorrect="off"
-            ></textarea>
-          </div>
+      <section class="sheet" id="view-edit" role="tabpanel" aria-labelledby="tab-edit" hidden>
+        <div class="line-numbers" id="line-numbers" aria-hidden="true"></div>
+        <div class="editor">
+          <pre class="ink" id="ink" aria-hidden="true"></pre>
+          <textarea
+            id="source"
+            aria-label="FayZul source code"
+            placeholder="Type FayZul here, or choose Example."
+            wrap="off"
+            rows="1"
+            spellcheck="false"
+            autocapitalize="off"
+            autocomplete="off"
+            autocorrect="off"
+          ></textarea>
+        </div>
+      </section>
 
-          <div class="editor-footer">
-            <span id="source-meta">FayZul · UTF-8</span>
-            <span>Ctrl + Enter to run</span>
-          </div>
-        </section>
+      <section
+        class="sheet"
+        id="view-tokens"
+        role="tabpanel"
+        aria-labelledby="tab-tokens"
+        hidden
+      ></section>
 
-        <section class="panel results-panel" aria-labelledby="results-title">
-          <div class="panel-heading results-heading">
-            <div class="panel-title">
-              <span class="panel-icon output-icon" aria-hidden="true">▤</span>
-              <h2 id="results-title">OUTPUT</h2>
-              <span class="panel-caption">Lexical analysis</span>
-            </div>
-            <span class="result-indicator" id="result-indicator">READY</span>
-          </div>
+      <section class="sheet" id="view-table" role="tabpanel" aria-labelledby="tab-table" hidden>
+        <table>
+          <thead>
+            <tr>
+              <th scope="col" class="num">No.</th>
+              <th scope="col">Lexeme</th>
+              <th scope="col">Type</th>
+              <th scope="col" class="num">Line</th>
+              <th scope="col" class="num">Column</th>
+            </tr>
+          </thead>
+          <tbody id="token-rows"></tbody>
+        </table>
+      </section>
 
-          <div class="output-summary" aria-label="Analysis summary">
-            <span>Tokens <strong id="token-count">—</strong></span>
-            <span>Identifiers <strong id="symbol-count">—</strong></span>
-            <span>Errors <strong id="error-count">—</strong></span>
-            <span>Lines <strong id="line-count">—</strong></span>
-          </div>
+      <section class="appendix" id="errors" aria-labelledby="errors-title" hidden>
+        <h2 id="errors-title">Errors</h2>
+        <ul class="error-list" id="error-list"></ul>
+      </section>
 
-          <div class="error-card" id="error-card" role="alert" hidden>
-            <span class="error-icon" aria-hidden="true">!</span>
-            <div>
-              <strong>Lexical error</strong>
-              <p id="error-message"></p>
-            </div>
-          </div>
-
-          <div class="results-tabs" role="tablist" aria-label="Compiler output views">
-            <button
-              class="tab-button is-active"
-              id="tokens-tab"
-              type="button"
-              role="tab"
-              aria-selected="true"
-              aria-controls="tokens-view"
-            >
-              Tokens <span class="tab-count" id="tokens-tab-count">0</span>
-            </button>
-            <button
-              class="tab-button"
-              id="symbols-tab"
-              type="button"
-              role="tab"
-              aria-selected="false"
-              aria-controls="symbols-view"
-            >
-              Symbol table <span class="tab-count" id="symbols-tab-count">0</span>
-            </button>
-            <button
-              class="tab-button"
-              id="errors-tab"
-              type="button"
-              role="tab"
-              aria-selected="false"
-              aria-controls="errors-view"
-            >
-              Errors <span class="tab-count" id="errors-tab-count">0</span>
-            </button>
-          </div>
-
-          <div
-            class="table-wrap"
-            id="tokens-view"
-            role="tabpanel"
-            aria-labelledby="tokens-tab"
-          >
-            <table>
-              <thead>
-                <tr>
-                  <th scope="col">Type</th>
-                  <th scope="col">Lexeme</th>
-                  <th scope="col">Line</th>
-                  <th scope="col">Col</th>
-                </tr>
-              </thead>
-              <tbody id="token-rows"></tbody>
-            </table>
-            <div class="empty-state" id="tokens-empty">
-              <strong>No output yet</strong>
-              <span>Press Run lexer to tokenize this file.</span>
-            </div>
-          </div>
-
-          <div
-            class="table-wrap"
-            id="symbols-view"
-            role="tabpanel"
-            aria-labelledby="symbols-tab"
-            hidden
-          >
-            <table>
-              <thead>
-                <tr>
-                  <th scope="col">Identifier</th>
-                  <th scope="col">Uses</th>
-                  <th scope="col">Source locations</th>
-                </tr>
-              </thead>
-              <tbody id="symbol-rows"></tbody>
-            </table>
-            <div class="empty-state" id="symbols-empty">
-              <strong>No identifiers</strong>
-              <span>Identifiers appear here after running the lexer.</span>
-            </div>
-          </div>
-
-          <div
-            class="table-wrap"
-            id="errors-view"
-            role="tabpanel"
-            aria-labelledby="errors-tab"
-            hidden
-          >
-            <table>
-              <thead>
-                <tr>
-                  <th scope="col">Line</th>
-                  <th scope="col">Col</th>
-                  <th scope="col">Message</th>
-                </tr>
-              </thead>
-              <tbody id="error-rows"></tbody>
-            </table>
-            <div class="empty-state" id="errors-empty">
-              <strong>No lexical errors</strong>
-              <span>Errors found during analysis appear here.</span>
-            </div>
-          </div>
-
-          <footer class="results-footer">
-            <span class="footer-led" aria-hidden="true"></span>
-            <span>Lexer process · local</span>
-          </footer>
-        </section>
+      <section class="appendix" id="symbols" aria-labelledby="symbols-title">
+        <h2 id="symbols-title">Symbol table</h2>
+        <p class="empty" id="symbols-empty">Identifiers in your code are listed here.</p>
+        <table id="symbols-table">
+          <thead>
+            <tr>
+              <th scope="col">Identifier</th>
+              <th scope="col" class="num">Uses</th>
+              <th scope="col">Found at line:column</th>
+            </tr>
+          </thead>
+          <tbody id="symbol-rows"></tbody>
+        </table>
       </section>
     </main>
 
-    <footer class="status-bar">
-      <div class="status-left">
-        <span class="status-led"></span>
-        <span id="run-status" role="status">Ready</span>
-        <span class="status-divider"></span>
-        <span>FayZul</span>
+    <aside class="reader" aria-label="Selected token">
+      <div class="reader-body" id="reader" aria-live="polite"></div>
+      <div class="reader-nav">
+        <button id="previous" type="button" aria-label="Previous token">‹</button>
+        <button id="next" type="button" aria-label="Next token">›</button>
       </div>
-      <div class="status-right">
-        <span id="cursor-position">Ln 1, Col 1</span>
-        <span>UTF-8</span>
-        <span>Lexer</span>
-      </div>
-    </footer>
+    </aside>
   </body>
 </html>
