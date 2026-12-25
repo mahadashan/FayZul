@@ -97,6 +97,7 @@ button {
 }
 
 .masthead,
+.phases,
 .controls,
 main {
   width: 100%;
@@ -108,7 +109,7 @@ main {
 /* Masthead */
 
 .masthead {
-  padding-top: 1rem;
+  padding-top: 0.25rem;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -154,6 +155,245 @@ main {
 
 .quiet:hover {
   background: var(--wash);
+}
+
+body:not(.in-lexical) :is(#open-file, #load-example, #clear-source) {
+  display: none;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Phases: each one owns the stretch of line after its dot */
+
+.phases {
+  padding-top: 0.5rem;
+  padding-bottom: 0.75rem;
+}
+
+.phases ol {
+  position: relative;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(6, auto);
+  align-items: end;
+  list-style: none;
+}
+
+.side {
+  display: block;
+  font-size: 1.0625rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.phase a {
+  --travel: 420ms;
+  --wait: calc(var(--turn, 0) * var(--travel));
+  padding-right: 1.25rem;
+  display: block;
+  color: var(--faded);
+  text-decoration: none;
+  white-space: nowrap;
+  transition: color 250ms var(--wait);
+}
+
+.phase:last-child a {
+  padding-right: 0;
+}
+
+.phase a:hover,
+.phase.is-complete a,
+.phase.is-current a {
+  color: var(--ink);
+}
+
+.phase.is-current a {
+  font-weight: 600;
+}
+
+/* Holds room for the bold name, so the line never shifts. */
+.phase a::after {
+  height: 0;
+  display: block;
+  content: attr(data-name);
+  font-weight: 600;
+  visibility: hidden;
+}
+
+.track {
+  position: relative;
+  height: 2rem;
+  margin-right: -1.25rem;
+  display: block;
+}
+
+.phase:last-child .track {
+  margin-right: 0;
+}
+
+.track::before {
+  position: absolute;
+  content: "";
+  inset: calc(50% - 2px) 0 auto;
+  height: 4px;
+  background: linear-gradient(var(--keyword), var(--keyword)) no-repeat var(--rule);
+  background-size: 0 100%;
+  transition: background-size var(--travel) cubic-bezier(0.45, 0, 0.3, 1) var(--wait);
+}
+
+.phase:first-child .track::before {
+  left: 10px;
+}
+
+.is-complete .track::before {
+  background-size: 100% 100%;
+}
+
+/* The dot of ف marks where each phase begins. */
+.track::after {
+  position: absolute;
+  top: calc(50% - 7px);
+  left: 3px;
+  width: 14px;
+  height: 14px;
+  background: var(--paper);
+  border: 3px solid var(--rule);
+  box-sizing: border-box;
+  content: "";
+  transform: rotate(45deg);
+  transition:
+    transform 350ms cubic-bezier(0.3, 1.4, 0.5, 1),
+    background 250ms var(--wait),
+    border-color 250ms var(--wait);
+}
+
+.is-complete .track::after {
+  background: var(--keyword);
+  border-color: var(--keyword);
+}
+
+.phase a:hover .track::after {
+  transform: rotate(45deg) scale(1.2);
+}
+
+.is-current .track::after {
+  background: var(--accent);
+  border-color: var(--ink);
+  transform: rotate(45deg) scale(1.35);
+}
+
+.is-blocked .track::after {
+  background: var(--error);
+  border-color: var(--error);
+}
+
+.phase-page {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+/* A phase that is still to come */
+
+.placeholder {
+  flex: 1;
+  padding: 1.5rem 2rem 3rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.placeholder svg {
+  width: min(24rem, 100%);
+  overflow: visible;
+}
+
+.figure-dot {
+  fill: var(--keyword);
+  transition: transform 800ms cubic-bezier(0.3, 0.9, 0.2, 1);
+}
+
+.figure-dot:nth-of-type(3n) {
+  fill: var(--accent);
+}
+
+.figure-line {
+  fill: none;
+  stroke: var(--rule);
+  stroke-width: 3;
+  stroke-dasharray: 1;
+  animation: draw-line 600ms 550ms ease-in-out backwards;
+}
+
+.figure-line.is-link {
+  stroke: var(--operator);
+  animation-delay: 1000ms;
+}
+
+@keyframes draw-line {
+  from {
+    opacity: 0;
+    stroke-dashoffset: 1;
+  }
+}
+
+.placeholder h2 {
+  margin: 2rem 0 0;
+  font-size: clamp(2.25rem, 6vw, 4.5rem);
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  line-height: 1.05;
+  text-wrap: balance;
+}
+
+.placeholder-about {
+  max-width: 34rem;
+  margin: 1rem auto 0;
+  font-size: 1.25rem;
+  text-wrap: balance;
+}
+
+.placeholder-status {
+  margin: 0.35rem 0 0;
+  color: var(--faded);
+}
+
+.solid.placeholder-next {
+  margin-top: 1.75rem;
+  padding: 0.7rem 1.5rem;
+  border-radius: 2rem;
+  font-size: 1.0625rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .phase *,
+  .phase *::before,
+  .phase *::after,
+  .figure-dot {
+    transition: none !important;
+  }
+
+  .figure-line {
+    animation: none;
+  }
+}
+
+@media (max-width: 68rem) {
+  .phases ol {
+    padding-left: 0.25rem;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
 }
 
 /* Views and colour key */
@@ -489,7 +729,7 @@ main {
 #dfa-board {
   width: 100%;
   min-width: 42rem;
-  height: max(21rem, calc(100vh - 19.5rem));
+  height: max(21rem, calc(100vh - 23.5rem));
   max-height: 34rem;
   display: block;
   font-family: var(--sans);
@@ -801,6 +1041,7 @@ td {
   }
 
   .masthead,
+  .phases,
   .controls,
   main {
     padding-right: 1rem;

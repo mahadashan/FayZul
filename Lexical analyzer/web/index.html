@@ -4,8 +4,9 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#f5f8f3" />
-    <title>FayZul Lexer</title>
+    <title>FayZul Compiler</title>
     <link rel="stylesheet" href="/styles.css" />
+    <script src="/phases.js" defer></script>
     <script src="/dfa.js" defer></script>
     <script src="/app.js" defer></script>
   </head>
@@ -13,7 +14,7 @@
     <header class="masthead">
       <h1 class="brand">
         <span class="brand-letter" lang="ur" aria-hidden="true">ف</span>
-        FayZul Lexer
+        FayZul Compiler
       </h1>
       <div class="file-actions">
         <span class="file-name" id="file-name">example.fz</span>
@@ -25,115 +26,170 @@
       </div>
     </header>
 
-    <div class="controls">
-      <div class="views" role="tablist" aria-label="Ways to see the source">
-        <button id="tab-edit" type="button" role="tab" aria-controls="view-edit">Edit</button>
-        <button id="tab-tokens" type="button" role="tab" aria-controls="view-tokens">
-          Tokens <span class="count" id="token-count"></span>
-        </button>
-        <button id="tab-dfa" type="button" role="tab" aria-controls="view-dfa">DFA</button>
-        <button id="tab-table" type="button" role="tab" aria-controls="view-table">Table</button>
+    <nav class="phases" aria-label="Compiler phases">
+      <ol id="phase-list">
+        <li class="phase">
+          <span class="side">Frontend</span>
+          <a href="#lexical" data-name="Lexical Analyzer">
+            <span class="track" aria-hidden="true"></span>
+            Lexical Analyzer<span class="phase-state visually-hidden"></span>
+          </a>
+        </li>
+        <li class="phase">
+          <a href="#syntax" data-name="Syntax Analyzer">
+            <span class="track" aria-hidden="true"></span>
+            Syntax Analyzer<span class="phase-state visually-hidden"></span>
+          </a>
+        </li>
+        <li class="phase">
+          <a href="#semantic" data-name="Semantic Analyzer">
+            <span class="track" aria-hidden="true"></span>
+            Semantic Analyzer<span class="phase-state visually-hidden"></span>
+          </a>
+        </li>
+        <li class="phase">
+          <a href="#intermediate" data-name="Intermediate Code Generator">
+            <span class="track" aria-hidden="true"></span>
+            Intermediate Code Generator<span class="phase-state visually-hidden"></span>
+          </a>
+        </li>
+        <li class="phase">
+          <span class="side">Backend</span>
+          <a href="#target" data-name="Target Code Generator">
+            <span class="track" aria-hidden="true"></span>
+            Target Code Generator<span class="phase-state visually-hidden"></span>
+          </a>
+        </li>
+        <li class="phase">
+          <a href="#optimization" data-name="Code Optimization">
+            <span class="track" aria-hidden="true"></span>
+            Code Optimization<span class="phase-state visually-hidden"></span>
+          </a>
+        </li>
+      </ol>
+    </nav>
+
+    <div class="phase-page" id="phase-lexical">
+      <div class="controls">
+        <div class="views" role="tablist" aria-label="Ways to see the source">
+          <button id="tab-edit" type="button" role="tab" aria-controls="view-edit">Edit</button>
+          <button id="tab-tokens" type="button" role="tab" aria-controls="view-tokens">
+            Tokens <span class="count" id="token-count"></span>
+          </button>
+          <button id="tab-dfa" type="button" role="tab" aria-controls="view-dfa">DFA</button>
+          <button id="tab-table" type="button" role="tab" aria-controls="view-table">Table</button>
+        </div>
+        <button class="error-jump" id="error-jump" type="button" hidden></button>
+        <div class="key" id="key" role="group" aria-label="Highlight one kind of token"></div>
       </div>
-      <button class="error-jump" id="error-jump" type="button" hidden></button>
-      <div class="key" id="key" role="group" aria-label="Highlight one kind of token"></div>
+
+      <main>
+        <p class="notice" id="notice" role="alert" hidden></p>
+
+        <section class="sheet" id="view-edit" role="tabpanel" aria-labelledby="tab-edit" hidden>
+          <div class="line-numbers" id="line-numbers" aria-hidden="true"></div>
+          <div class="editor">
+            <pre class="ink" id="ink" aria-hidden="true"></pre>
+            <textarea
+              id="source"
+              aria-label="FayZul source code"
+              placeholder="Type FayZul here, or choose Example."
+              wrap="off"
+              rows="1"
+              spellcheck="false"
+              autocapitalize="off"
+              autocomplete="off"
+              autocorrect="off"
+            ></textarea>
+          </div>
+        </section>
+
+        <section
+          class="sheet"
+          id="view-tokens"
+          role="tabpanel"
+          aria-labelledby="tab-tokens"
+          hidden
+        ></section>
+
+        <section class="dfa" id="view-dfa" role="tabpanel" aria-labelledby="tab-dfa" hidden>
+          <div class="dfa-bar">
+            <div class="dfa-tape" id="dfa-tape"></div>
+            <div class="dfa-controls">
+              <button class="solid" id="dfa-play" type="button">Play</button>
+              <button class="quiet" id="dfa-step" type="button">Next character</button>
+              <button class="quiet" id="dfa-finish" type="button">Skip to end</button>
+            </div>
+          </div>
+          <div class="dfa-scroll">
+            <svg
+              id="dfa-board"
+              viewBox="0 0 1000 456"
+              role="img"
+              aria-label="State diagram of the lexer, built from the characters in your code"
+            ></svg>
+          </div>
+          <p class="dfa-note">
+            <strong id="dfa-progress"></strong>
+            Only the parts your code needs are drawn. A token can end at any state with a double
+            outline. A finished word is then looked up in the reserved word list, and if it isn’t
+            there it is an Identifier. Comments are read and thrown away.
+          </p>
+        </section>
+
+        <section class="sheet" id="view-table" role="tabpanel" aria-labelledby="tab-table" hidden>
+          <table>
+            <thead>
+              <tr>
+                <th scope="col" class="num">No.</th>
+                <th scope="col">Lexeme</th>
+                <th scope="col">Type</th>
+                <th scope="col" class="num">Line</th>
+                <th scope="col" class="num">Column</th>
+              </tr>
+            </thead>
+            <tbody id="token-rows"></tbody>
+          </table>
+        </section>
+
+        <section class="appendix" id="errors" aria-labelledby="errors-title" hidden>
+          <h2 id="errors-title">Errors</h2>
+          <ul class="error-list" id="error-list"></ul>
+        </section>
+
+        <section class="appendix" id="symbols" aria-labelledby="symbols-title">
+          <h2 id="symbols-title">Symbol table</h2>
+          <p class="empty" id="symbols-empty">Identifiers in your code are listed here.</p>
+          <table id="symbols-table">
+            <thead>
+              <tr>
+                <th scope="col">Identifier</th>
+                <th scope="col" class="num">Uses</th>
+                <th scope="col">Found at line:column</th>
+              </tr>
+            </thead>
+            <tbody id="symbol-rows"></tbody>
+          </table>
+        </section>
+      </main>
+
+      <aside class="reader" aria-label="Selected token">
+        <div class="reader-body" id="reader" aria-live="polite"></div>
+        <div class="reader-nav">
+          <button id="previous" type="button" aria-label="Previous token">‹</button>
+          <button id="next" type="button" aria-label="Next token">›</button>
+        </div>
+      </aside>
     </div>
 
-    <main>
-      <p class="notice" id="notice" role="alert" hidden></p>
-
-      <section class="sheet" id="view-edit" role="tabpanel" aria-labelledby="tab-edit" hidden>
-        <div class="line-numbers" id="line-numbers" aria-hidden="true"></div>
-        <div class="editor">
-          <pre class="ink" id="ink" aria-hidden="true"></pre>
-          <textarea
-            id="source"
-            aria-label="FayZul source code"
-            placeholder="Type FayZul here, or choose Example."
-            wrap="off"
-            rows="1"
-            spellcheck="false"
-            autocapitalize="off"
-            autocomplete="off"
-            autocorrect="off"
-          ></textarea>
-        </div>
-      </section>
-
-      <section
-        class="sheet"
-        id="view-tokens"
-        role="tabpanel"
-        aria-labelledby="tab-tokens"
-        hidden
-      ></section>
-
-      <section class="dfa" id="view-dfa" role="tabpanel" aria-labelledby="tab-dfa" hidden>
-        <div class="dfa-bar">
-          <div class="dfa-tape" id="dfa-tape"></div>
-          <div class="dfa-controls">
-            <button class="solid" id="dfa-play" type="button">Play</button>
-            <button class="quiet" id="dfa-step" type="button">Next character</button>
-            <button class="quiet" id="dfa-finish" type="button">Skip to end</button>
-          </div>
-        </div>
-        <div class="dfa-scroll">
-          <svg
-            id="dfa-board"
-            viewBox="0 0 1000 456"
-            role="img"
-            aria-label="State diagram of the lexer, built from the characters in your code"
-          ></svg>
-        </div>
-        <p class="dfa-note">
-          <strong id="dfa-progress"></strong>
-          Only the parts your code needs are drawn. A token can end at any state with a double
-          outline. A finished word is then looked up in the reserved word list, and if it isn’t
-          there it is an Identifier. Comments are read and thrown away.
-        </p>
-      </section>
-
-      <section class="sheet" id="view-table" role="tabpanel" aria-labelledby="tab-table" hidden>
-        <table>
-          <thead>
-            <tr>
-              <th scope="col" class="num">No.</th>
-              <th scope="col">Lexeme</th>
-              <th scope="col">Type</th>
-              <th scope="col" class="num">Line</th>
-              <th scope="col" class="num">Column</th>
-            </tr>
-          </thead>
-          <tbody id="token-rows"></tbody>
-        </table>
-      </section>
-
-      <section class="appendix" id="errors" aria-labelledby="errors-title" hidden>
-        <h2 id="errors-title">Errors</h2>
-        <ul class="error-list" id="error-list"></ul>
-      </section>
-
-      <section class="appendix" id="symbols" aria-labelledby="symbols-title">
-        <h2 id="symbols-title">Symbol table</h2>
-        <p class="empty" id="symbols-empty">Identifiers in your code are listed here.</p>
-        <table id="symbols-table">
-          <thead>
-            <tr>
-              <th scope="col">Identifier</th>
-              <th scope="col" class="num">Uses</th>
-              <th scope="col">Found at line:column</th>
-            </tr>
-          </thead>
-          <tbody id="symbol-rows"></tbody>
-        </table>
-      </section>
-    </main>
-
-    <aside class="reader" aria-label="Selected token">
-      <div class="reader-body" id="reader" aria-live="polite"></div>
-      <div class="reader-nav">
-        <button id="previous" type="button" aria-label="Previous token">‹</button>
-        <button id="next" type="button" aria-label="Next token">›</button>
+    <section class="placeholder" id="phase-placeholder" aria-labelledby="phase-title" hidden>
+      <svg id="phase-figure" viewBox="0 0 480 270" aria-hidden="true"></svg>
+      <div class="placeholder-text" id="phase-text">
+        <h2 id="phase-title"></h2>
+        <p class="placeholder-about" id="phase-about"></p>
+        <p class="placeholder-status" id="phase-status"></p>
       </div>
-    </aside>
+      <button class="solid placeholder-next" id="phase-next" type="button"></button>
+    </section>
   </body>
 </html>

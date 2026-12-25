@@ -116,6 +116,12 @@ let latestRequest = 0;
 let pendingTimer = 0;
 let pendingRead = Promise.resolve();
 
+const phaseNav = createPhases({
+  onLeaveLexical() {
+    if (view === "dfa") dfa.pause();
+  },
+});
+
 const dfa = createDfaView({
   onToken(index) {
     selected = index;
@@ -265,6 +271,7 @@ function showNotice(message) {
 
 function render() {
   const errors = pieces.filter(isError);
+  phaseNav.lexed(errors.length);
   $("#token-count").textContent = pieces.length - errors.length;
   $("#error-jump").hidden = errors.length === 0;
   $("#error-jump").textContent = plural(errors.length, "error");
@@ -739,6 +746,7 @@ $("#next").addEventListener("click", () => step(1));
 $("#error-jump").addEventListener("click", () => goTo(pieces.findIndex(isError)));
 
 document.addEventListener("keydown", (event) => {
+  if (!phaseNav.inLexical()) return;
   if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
     event.preventDefault();
     openView("tokens");
