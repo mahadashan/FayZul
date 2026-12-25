@@ -29,6 +29,9 @@
   --reader-soft: #b5d3c5;
   --accent: #ffbf3f;
   --on-accent: #12352b;
+  --lattice: #d3dfd4;
+  --ring: #2f9a75;
+  --spring: linear(0, 0.075, 0.246, 0.451, 0.647, 0.812, 0.935, 1.017, 1.063, 1.082, 1.082, 1.07, 1.054, 1.037, 1.022, 1.01, 1.001, 0.996, 0.994, 0.993, 0.994, 0.995, 0.996, 0.998, 0.999, 1, 1);
   --keyword: #0a7350;
   --operator: #b01f78;
   --identifier: #1b62ad;
@@ -49,6 +52,8 @@
   --faded: #9bb8ab;
   --rule: #24473c;
   --wash: #173a30;
+  --lattice: #1d4439;
+  --ring: #3fa580;
   --reader: #1b5243;
   --reader-text: #f1f8f2;
   --reader-soft: #b9d8ca;
@@ -91,12 +96,24 @@ button {
   cursor: pointer;
 }
 
+.solid,
+.quiet,
+.reader-nav button {
+  transition: scale 350ms var(--spring);
+}
+
+:is(.solid, .quiet, .reader-nav button):active {
+  scale: 0.94;
+  transition-duration: 80ms;
+}
+
 :focus-visible {
   outline: 2px solid currentColor;
   outline-offset: 2px;
 }
 
 .masthead,
+.phases,
 .controls,
 main {
   width: 100%;
@@ -105,10 +122,202 @@ main {
   padding: 0 2rem;
 }
 
+/* Backdrop: one rosette. Its rings are the phases of the compiler. */
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+}
+
+.rosette {
+  --unit: calc(min(62rem, 125vh) / 1328);
+  position: absolute;
+  top: 0;
+  left: 0;
+  translate: 73vw 57vh;
+  transition:
+    translate 1300ms cubic-bezier(0.65, 0, 0.15, 1),
+    scale 1300ms cubic-bezier(0.65, 0, 0.15, 1),
+    opacity 600ms;
+}
+
+.in-lexical .rosette {
+  translate: 89vw 60vh;
+  scale: 1.12;
+}
+
+.in-lexical:is([data-view="dfa"], [data-view="table"]) .rosette {
+  opacity: 0.3;
+}
+
+.wheel {
+  position: absolute;
+  animation: orbit 260s linear infinite;
+}
+
+.ring {
+  position: absolute;
+  top: calc(var(--radius) * var(--unit) * -1);
+  left: calc(var(--radius) * var(--unit) * -1);
+  width: calc(var(--radius) * var(--unit) * 2);
+  height: calc(var(--radius) * var(--unit) * 2);
+  overflow: visible;
+  color: var(--lattice);
+  transition:
+    rotate 1500ms var(--spring) calc(var(--order) * 45ms),
+    scale 900ms cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 500ms,
+    color 700ms;
+  will-change: transform;
+}
+
+.ring:first-of-type,
+.ring.is-lit {
+  color: var(--ring);
+}
+
+/* A completed phase sends a ripple through its ring. */
+.ring.is-lit {
+  animation: ripple 1100ms ease-out calc(var(--order) * 90ms);
+}
+
+.ring.is-blocked {
+  color: var(--error);
+}
+
+.ring-line {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linejoin: round;
+  animation: trace 1700ms cubic-bezier(0.5, 0, 0.1, 1) calc(var(--order) * 130ms) backwards;
+}
+
+.ring-fill {
+  fill: currentColor;
+  transition: fill 700ms;
+  animation: appear 600ms calc(900ms + var(--order) * 130ms) backwards;
+}
+
+.is-lit .ring-fill,
+.ring:not(.is-blocked):first-of-type .ring-fill {
+  fill: var(--accent);
+}
+
+/* Off the first phase, the medallion opens to make room for the figure. */
+body:not(.in-lexical) .ring:first-of-type {
+  scale: 1.7;
+  opacity: 0;
+}
+
+#phase-figure {
+  position: absolute;
+  top: calc(-101 * var(--unit));
+  left: calc(-180 * var(--unit));
+  width: calc(360 * var(--unit));
+  overflow: visible;
+  transition:
+    scale 900ms var(--spring) 250ms,
+    opacity 400ms 250ms;
+}
+
+.in-lexical #phase-figure {
+  scale: 0.3;
+  opacity: 0;
+  transition-delay: 0ms;
+}
+
+/* Keeps the words on clean paper: the left of the page, and the header. */
+.backdrop::before,
+.backdrop::after {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  content: "";
+}
+
+.backdrop::before {
+  background: linear-gradient(to right, var(--paper) 38%, transparent 76%);
+}
+
+.backdrop::after {
+  background: linear-gradient(var(--paper) 9rem, transparent 15rem);
+  opacity: 0.8;
+}
+
+@keyframes orbit {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@keyframes ripple {
+  0% {
+    scale: 1;
+  }
+
+  30% {
+    scale: 1.045;
+  }
+
+  100% {
+    scale: 1;
+  }
+}
+
+@keyframes trace {
+  from {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+  }
+
+  to {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (max-width: 46rem) {
+  .rosette {
+    --unit: 0.46px;
+    translate: 50vw 21.5rem;
+  }
+
+  .in-lexical .rosette {
+    translate: 100vw 70vh;
+    opacity: 0.45;
+  }
+
+  .backdrop::before {
+    background: linear-gradient(transparent 26rem, var(--paper) 38rem);
+  }
+
+  .in-lexical .backdrop::before {
+    background: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rosette,
+  .rosette *,
+  .marker {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
 /* Masthead */
 
 .masthead {
-  padding-top: 1rem;
+  padding-top: 0.25rem;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -156,6 +365,250 @@ main {
   background: var(--wash);
 }
 
+body:not(.in-lexical) :is(#open-file, #load-example, #clear-source) {
+  display: none;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Phases: each one owns the stretch of line after its dot */
+
+.phases {
+  padding-top: 0.5rem;
+  padding-bottom: 0.75rem;
+}
+
+.phases ol {
+  position: relative;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(6, auto);
+  align-items: end;
+  list-style: none;
+}
+
+.side {
+  display: block;
+  font-size: 1.0625rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.phase a {
+  --travel: 420ms;
+  --wait: calc(var(--turn, 0) * var(--travel));
+  padding-right: 1.25rem;
+  display: block;
+  color: var(--faded);
+  text-decoration: none;
+  white-space: nowrap;
+  transition: color 250ms var(--wait);
+}
+
+.phase:last-child a {
+  padding-right: 0;
+}
+
+.phase a:hover,
+.phase.is-complete a,
+.phase.is-current a {
+  color: var(--ink);
+}
+
+.phase.is-current a {
+  font-weight: 600;
+}
+
+/* Holds room for the bold name, so the line never shifts. */
+.phase a::after {
+  height: 0;
+  display: block;
+  content: attr(data-name);
+  font-weight: 600;
+  visibility: hidden;
+}
+
+.track {
+  position: relative;
+  height: 2rem;
+  margin-right: -1.25rem;
+  display: block;
+}
+
+.phase:last-child .track {
+  margin-right: 0;
+}
+
+.track::before {
+  position: absolute;
+  content: "";
+  inset: calc(50% - 2px) 0 auto;
+  height: 4px;
+  background: linear-gradient(var(--keyword), var(--keyword)) no-repeat var(--rule);
+  background-size: 0 100%;
+  transition: background-size var(--travel) cubic-bezier(0.45, 0, 0.3, 1) var(--wait);
+}
+
+.phase:first-child .track::before {
+  left: 10px;
+}
+
+.is-complete .track::before {
+  background-size: 100% 100%;
+}
+
+/* The dot of ف marks where each phase begins. */
+.track::after {
+  position: absolute;
+  top: calc(50% - 7px);
+  left: 3px;
+  width: 14px;
+  height: 14px;
+  background: var(--paper);
+  border: 3px solid var(--rule);
+  box-sizing: border-box;
+  content: "";
+  transform: rotate(45deg);
+  transition:
+    transform 900ms var(--spring) var(--wait),
+    background 250ms var(--wait),
+    border-color 250ms var(--wait);
+}
+
+.is-complete .track::after {
+  transform: rotate(225deg);
+  background: var(--keyword);
+  border-color: var(--keyword);
+}
+
+.is-current .track::after {
+  background: var(--accent);
+  border-color: var(--ink);
+  transform: rotate(225deg) scale(1.4);
+}
+
+.is-blocked .track::after {
+  background: var(--error);
+  border-color: var(--error);
+}
+
+.phase-page {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+/* A phase that is still to come */
+
+.placeholder {
+  flex: 1;
+  width: 100%;
+  max-width: 76rem;
+  margin: 0 auto;
+  padding: 1rem 2rem 5rem;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+}
+
+.figure-dot {
+  fill: var(--keyword);
+  transition: transform 1100ms var(--spring);
+}
+
+.figure-dot:nth-of-type(3n) {
+  fill: var(--accent);
+}
+
+.figure-line {
+  fill: none;
+  stroke: var(--faded);
+  stroke-width: 3;
+  stroke-dasharray: 1;
+  animation: draw-line 600ms 550ms ease-in-out backwards;
+}
+
+.figure-line.is-link {
+  stroke: var(--operator);
+  animation-delay: 1000ms;
+}
+
+@keyframes draw-line {
+  from {
+    opacity: 0;
+    stroke-dashoffset: 1;
+  }
+}
+
+.placeholder h2 {
+  max-width: 8.5em;
+  margin: 0;
+  font-size: clamp(2.75rem, 6.4vw, 5.75rem);
+  font-weight: 700;
+  letter-spacing: -0.045em;
+  line-height: 0.98;
+}
+
+.placeholder h2 > span {
+  margin: -0.1em 0 -0.18em;
+  padding: 0.1em 0.06em 0.18em 0;
+  display: inline-block;
+  overflow: clip;
+}
+
+.placeholder h2 > span > span {
+  display: inline-block;
+  transform-origin: left bottom;
+}
+
+.placeholder-about {
+  max-width: 27rem;
+  margin: 1.5rem 0 0;
+  font-size: 1.25rem;
+}
+
+.placeholder-status {
+  margin: 0.35rem 0 0;
+  color: var(--faded);
+}
+
+.solid.placeholder-next {
+  margin-top: 1.75rem;
+  padding: 0.7rem 1.5rem;
+  border-radius: 2rem;
+  font-size: 1.0625rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .phase *,
+  .phase *::before,
+  .phase *::after,
+  .figure-dot {
+    transition: none !important;
+  }
+
+  .figure-line {
+    animation: none;
+  }
+}
+
+@media (max-width: 68rem) {
+  .phases ol {
+    padding-left: 0.25rem;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+}
+
 /* Views and colour key */
 
 .controls {
@@ -168,10 +621,25 @@ main {
   flex-wrap: wrap;
   align-items: baseline;
   gap: 0.5rem 1.5rem;
+}
+
+/* Full width, so scrolled code never shows beside it. */
+.controls::before {
+  position: absolute;
+  inset: 0 calc(50% - 50vw);
+  z-index: -1;
   background: var(--paper);
+  opacity: 0;
+  content: "";
+  transition: opacity 200ms;
+}
+
+.controls.is-stuck::before {
+  opacity: 1;
 }
 
 .views {
+  position: relative;
   display: flex;
   gap: 1.5rem;
   font-size: 1.125rem;
@@ -180,7 +648,6 @@ main {
 .views button {
   padding: 0.15rem 0;
   color: var(--faded);
-  border-bottom: 3px solid transparent;
 }
 
 .views button:hover {
@@ -189,8 +656,19 @@ main {
 
 .views button[aria-selected="true"] {
   color: var(--ink);
-  border-color: var(--accent);
   font-weight: 600;
+}
+
+/* One underline that slides between the views. */
+.marker {
+  position: absolute;
+  bottom: -3px;
+  left: 0;
+  width: 1px;
+  height: 3px;
+  background: var(--accent);
+  transform-origin: left;
+  transition: transform 550ms var(--spring);
 }
 
 .count {
@@ -489,7 +967,7 @@ main {
 #dfa-board {
   width: 100%;
   min-width: 42rem;
-  height: max(21rem, calc(100vh - 19.5rem));
+  height: max(21rem, calc(100vh - 23.5rem));
   max-height: 34rem;
   display: block;
   font-family: var(--sans);
@@ -497,10 +975,10 @@ main {
 
 .state {
   opacity: 0;
-  transform: scale(0.8);
+  transform: scale(0.5);
   transition:
     opacity 250ms 380ms,
-    transform 350ms 380ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    transform 800ms 330ms var(--spring);
 }
 
 .state.is-built {
@@ -801,6 +1279,7 @@ td {
   }
 
   .masthead,
+  .phases,
   .controls,
   main {
     padding-right: 1rem;
@@ -835,6 +1314,11 @@ td {
 
   .appendix {
     padding-left: 0;
+  }
+
+  .placeholder {
+    padding: 0 1rem 2.5rem;
+    justify-content: flex-end;
   }
 
   .dfa-bar {

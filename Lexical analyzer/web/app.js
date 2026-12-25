@@ -116,8 +116,18 @@ let latestRequest = 0;
 let pendingTimer = 0;
 let pendingRead = Promise.resolve();
 
+const rosette = createRosette($("#rosette"));
+
+const phaseNav = createPhases({
+  rosette,
+  onLeaveLexical() {
+    if (view === "dfa") dfa.pause();
+  },
+});
+
 const dfa = createDfaView({
   onToken(index) {
+    rosette.tick(1);
     selected = index;
     renderReader();
   },
@@ -265,6 +275,7 @@ function showNotice(message) {
 
 function render() {
   const errors = pieces.filter(isError);
+  phaseNav.lexed(errors.length);
   $("#token-count").textContent = pieces.length - errors.length;
   $("#error-jump").hidden = errors.length === 0;
   $("#error-jump").textContent = plural(errors.length, "error");
@@ -281,6 +292,7 @@ function renderView() {
   if (view === "dfa") dfa.open();
   if (view === "table") renderTable();
   markSelection();
+  moveMarker();
 }
 
 function renderKey() {
@@ -509,6 +521,27 @@ function renderReader() {
   reader.replaceChildren(...parts, note, place);
 }
 
+function animate(node, frames, options) {
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) node.animate(frames, options);
+}
+
+function slideReader(direction) {
+  [...reader.children].forEach((part, order) =>
+    animate(part, [{ opacity: 0, transform: `translateX(${direction * 28}px)` }, {}], {
+      duration: 420,
+      delay: order * 35,
+      easing: "cubic-bezier(0.16, 1, 0.3, 1)",
+      fill: "backwards",
+    }),
+  );
+}
+
+function moveMarker() {
+  const tab = $(`#tab-${view}`);
+  if (!tab?.offsetWidth) return;
+  $("#view-marker").style.transform = `translateX(${tab.offsetLeft}px) scaleX(${tab.offsetWidth})`;
+}
+
 function shownNode(index) {
   if (view === "tokens") return tokensView.querySelector(`[data-index="${index}"]`);
   if (view === "table") return $(`#token-rows [data-index="${index}"]`);
@@ -534,9 +567,14 @@ function markSelection() {
 
 function select(index, { reveal = false, focus = false } = {}) {
   if (index < -1 || index >= pieces.length || index === undefined) return;
+  const moved = index - selected;
   selected = index;
   markSelection();
   renderReader();
+  if (moved && index >= 0) {
+    rosette.tick(Math.sign(moved));
+    slideReader(Math.sign(moved));
+  }
   const piece = pieces[index];
   if (!piece) return;
   if (view === "edit" && reveal) {
@@ -585,6 +623,7 @@ function setView(name, { split = true } = {}) {
   const changed = view !== name;
   if (view === "dfa" && changed) dfa.pause();
   view = name;
+  document.body.dataset.view = name;
   // The colour key has nothing to highlight in the diagram.
   $("#key").hidden = name === "dfa";
   for (const other of viewNames) {
@@ -595,6 +634,12 @@ function setView(name, { split = true } = {}) {
   }
   renderView();
   if (!changed) return;
+  if (name !== "tokens") {
+    animate($(`#view-${name}`), [{ opacity: 0, transform: "translateY(18px)" }, {}], {
+      duration: 550,
+      easing: "cubic-bezier(0.16, 1, 0.3, 1)",
+    });
+  }
   if (selected >= 0 && shownNode(selected)) shownNode(selected).scrollIntoView({ block: "center" });
   else window.scrollTo(0, 0);
   if (name === "tokens" && split) splitApart();
@@ -609,61 +654,76 @@ async function openView(name) {
   }
 }
 
-// Start every token where it sat in the plain source, then let them part in
-// reading order: the lexer's job, made visible.
+// Each line starts as plain source, tight together. Then a wave runs down the
+// page: the words spring apart, and their labels are drawn in underneath.
 function splitApart() {
   if (pieces.length > maxSplitPieces) return;
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   tokensView.classList.add("is-splitting");
-  const sheet = tokensView.getBoundingClientRect();
-  const rootSize = parseFloat(getComputedStyle(document.documentElement).fontSize);
-  const lineHeight = 1.875 * rootSize;
   const probe = element("span", "lexeme", "0".repeat(100));
   probe.style.cssText = "position:absolute;padding:0;white-space:pre;visibility:hidden";
   tokensView.append(probe);
   const characterWidth = probe.getBoundingClientRect().width / 100;
   probe.remove();
-  const firstToken = tokensView.querySelector(".line-tokens");
-  const origin = firstToken ? firstToken.getBoundingClientRect().left : sheet.left;
+  const spring = getComputedStyle(document.documentElement).getPropertyValue("--spring");
 
-  const onScreen = [...tokensView.querySelectorAll(".token")]
-    .map((node) => [node, node.getBoundingClientRect()])
-    .filter(([, box]) => box.bottom > 0 && box.top < window.innerHeight);
-  const gap = Math.min(14, 900 / onScreen.length);
+  const lines = [...tokensView.children]
+    .map((line) => [line, line.getBoundingClientRect()])
+    .filter(([, box]) => box.bottom > 0 && box.top < window.innerHeight)
+    .map(([line]) => [
+      line,
+      [...line.querySelectorAll(".token")].map((node) => [node, node.getBoundingClientRect()]),
+    ]);
 
-  const animations = onScreen.map(([node, box], order) => {
-    const piece = pieces[Number(node.dataset.index)];
-    const lineStart = text.lastIndexOf("\n", piece.start - 1) + 1;
-    const line = text.slice(lineStart, piece.start);
-    const indent = line.length - line.trimStart().length;
-    const column = indentWidth(line) + line.length - indent;
-    const x = origin + column * characterWidth - box.left;
-    const y = sheet.top + (piece.line - 1) * lineHeight - box.top;
-    const timing = { duration: 420, delay: 120 + order * gap, fill: "backwards" };
-    const move = node.animate(
-      [{ transform: `translate(${x}px, ${y}px)` }, { transform: "none" }],
-      { ...timing, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" },
+  const animations = [];
+  lines.forEach(([line, tokens], order) => {
+    const lineDelay = 150 + order * 55;
+    animations.push(
+      line.animate([{ opacity: 0 }, { opacity: 1 }], {
+        duration: 260,
+        delay: order * 22,
+        fill: "backwards",
+      }),
     );
-    node.lastElementChild.animate(
-      [{ opacity: 0 }, { opacity: 0, offset: 0.5 }, { opacity: 1 }],
-      timing,
-    );
-    return move.finished;
+    if (!tokens.length) return;
+    const [, first] = tokens[0];
+    const firstStart = pieces[Number(tokens[0][0].dataset.index)].start;
+    tokens.forEach(([node, box], place) => {
+      const piece = pieces[Number(node.dataset.index)];
+      const x = first.left + (piece.start - firstStart) * characterWidth - box.left;
+      const delay = lineDelay + place * 14;
+      const [lexeme, type] = node.children;
+      animations.push(
+        lexeme.animate(
+          [{ transform: `translate(${x}px, ${first.top - box.top}px)` }, { transform: "none" }],
+          { duration: 850, delay, easing: spring || "ease-out", fill: "backwards" },
+        ),
+        type.animate(
+          [{ clipPath: "inset(0 100% 0 0)" }, { clipPath: "inset(0 0 0 0)" }],
+          { duration: 450, delay: delay + 190, easing: "cubic-bezier(0.16, 1, 0.3, 1)", fill: "backwards" },
+        ),
+      );
+    });
   });
   // Redrawing mid-flight cancels the animations, so settle rather than resolve.
-  Promise.allSettled(animations).then(() =>
+  Promise.allSettled(animations.map(({ finished }) => finished)).then(() =>
     tokensView.classList.remove("is-splitting"),
   );
-  for (const remark of tokensView.querySelectorAll(".remark")) {
-    remark.animate([{ opacity: 0 }, { opacity: 1 }], {
-      duration: 400,
-      delay: 120 + onScreen.length * gap,
-      fill: "backwards",
-    });
-  }
 }
 
 /* ---------- Page actions ---------- */
+
+// The sticky controls only need a background once code scrolls beneath them.
+addEventListener("resize", moveMarker);
+addEventListener(
+  "scroll",
+  () => {
+    const controls = $(".controls");
+    controls.classList.toggle("is-stuck", controls.getBoundingClientRect().top <= 0);
+  },
+  { passive: true },
+);
+
 
 async function loadSource(source, fileName) {
   editor.value = source;
@@ -739,6 +799,7 @@ $("#next").addEventListener("click", () => step(1));
 $("#error-jump").addEventListener("click", () => goTo(pieces.findIndex(isError)));
 
 document.addEventListener("keydown", (event) => {
+  if (!phaseNav.inLexical()) return;
   if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
     event.preventDefault();
     openView("tokens");

@@ -24,7 +24,14 @@ the UI at <http://127.0.0.1:4173>. Keep the terminal running while you use the
 page; press `Ctrl+C` to stop the server. No npm packages or external services
 are required.
 
-The page is a single sheet of code with four views:
+The navigation at the top follows the phases of a compiler. The frontend is the
+Lexical Analyzer, Syntax Analyzer, Semantic Analyzer, and Intermediate Code
+Generator; the backend is the Target Code Generator and Code Optimization. The
+line between them fills as each phase completes, and stops at the Lexical
+Analyzer while the code has lexical errors. Only the Lexical Analyzer is built
+so far. The other phases show a placeholder.
+
+The Lexical Analyzer is a single sheet of code with four views:
 
 - **Edit**: write FayZul. The lexer runs as you type and colours each token.
 - **Tokens**: the same code, split apart, with the token type under each lexeme.
@@ -42,6 +49,10 @@ code, followed by the symbol table.
 `Ctrl+Enter` opens the Tokens view and `Esc` returns to Edit. The page follows
 your system's light or dark theme until you choose one. Fonts are bundled in
 `web/fonts` (SIL Open Font License), so the page works offline.
+
+The rosette behind the page has six rings, one for each phase, and a ring lights
+up when its phase completes. Animations are off if your system asks for reduced
+motion.
 
 ## Build and test
 
