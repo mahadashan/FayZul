@@ -6,17 +6,16 @@
     <meta name="theme-color" content="#f5f8f3" />
     <title>FayZul Compiler</title>
     <link rel="stylesheet" href="/styles.css" />
+    <script src="/rosette.js" defer></script>
     <script src="/phases.js" defer></script>
     <script src="/dfa.js" defer></script>
     <script src="/app.js" defer></script>
   </head>
   <body>
     <div class="backdrop" aria-hidden="true">
-      <span class="glow"></span>
-      <span class="glow"></span>
-      <span class="lattice"></span>
-      <span class="clearing"></span>
-      <span class="clearing"></span>
+      <div class="rosette" id="rosette">
+        <svg id="phase-figure" viewBox="0 0 480 270"></svg>
+      </div>
     </div>
 
     <header class="masthead">
@@ -86,6 +85,7 @@
           </button>
           <button id="tab-dfa" type="button" role="tab" aria-controls="view-dfa">DFA</button>
           <button id="tab-table" type="button" role="tab" aria-controls="view-table">Table</button>
+          <span class="marker" id="view-marker" aria-hidden="true"></span>
         </div>
         <button class="error-jump" id="error-jump" type="button" hidden></button>
         <div class="key" id="key" role="group" aria-label="Highlight one kind of token"></div>
@@ -191,7 +191,6 @@
     </div>
 
     <section class="placeholder" id="phase-placeholder" aria-labelledby="phase-title" hidden>
-      <svg id="phase-figure" viewBox="0 0 480 270" aria-hidden="true"></svg>
       <div class="placeholder-text" id="phase-text">
         <h2 id="phase-title"></h2>
         <p class="placeholder-about" id="phase-about"></p>

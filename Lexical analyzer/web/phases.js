@@ -56,7 +56,7 @@ const phases = [
   },
 ];
 
-function createPhases({ onLeaveLexical }) {
+function createPhases({ rosette, onLeaveLexical }) {
   const find = (id) => document.getElementById(id);
   const steps = [...document.querySelectorAll(".phase")];
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -71,7 +71,7 @@ function createPhases({ onLeaveLexical }) {
   const dots = tokenRow.map(([x, y], index) => {
     const dot = svgNode("rect", { class: "figure-dot", x: -9, y: -9, width: 18, height: 18 });
     dot.style.transform = `translate(${x}px, ${y}px) rotate(45deg)`;
-    dot.style.transitionDelay = `${index * 25}ms`;
+    dot.style.transitionDelay = `${index * 30}ms`;
     return dot;
   });
   figure.append(lineLayer, ...dots);
@@ -101,6 +101,7 @@ function createPhases({ onLeaveLexical }) {
         blocked && index === 0 ? ", has errors" : isComplete ? ", complete" : "";
     });
     filled = complete;
+    rosette.light(complete, blocked);
   }
 
   function drawFigure({ dots: places, lines, links = [] }) {
@@ -125,7 +126,16 @@ function createPhases({ onLeaveLexical }) {
     const phase = phases[current];
     const blocked = errorCount > 0;
     const next = phases[current + 1];
-    find("phase-title").textContent = phase.name;
+    // Each word rises from behind its own edge.
+    find("phase-title").replaceChildren(
+      ...phase.name.split(" ").flatMap((word, index) => {
+        const slot = document.createElement("span");
+        const text = document.createElement("span");
+        text.textContent = word;
+        slot.append(text);
+        return index ? [" ", slot] : [slot];
+      }),
+    );
     find("phase-about").textContent = blocked
       ? "The compiler can’t get here yet. It stopped at the Lexical Analyzer."
       : phase.about;
@@ -161,6 +171,7 @@ function createPhases({ onLeaveLexical }) {
   function open(index) {
     const previous = current;
     current = index;
+    if (index !== previous) rosette.dial(index > previous ? 1 : -1);
     reached = Math.max(reached, index);
     find("phase-lexical").hidden = index !== 0;
     find("phase-placeholder").hidden = index === 0;
@@ -178,9 +189,19 @@ function createPhases({ onLeaveLexical }) {
       draw();
       drawFigure(phases[index]);
       if (!reducedMotion.matches && previous !== index) {
-        find("phase-text").animate(
-          [{ opacity: 0, transform: "translateY(14px)" }, { opacity: 1, transform: "none" }],
-          { duration: 500, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" },
+        const rise = (node, order, from) =>
+          node.animate([from, { opacity: 1, transform: "none" }], {
+            duration: 900,
+            delay: order * 80,
+            easing: "cubic-bezier(0.16, 1, 0.3, 1)",
+            fill: "backwards",
+          });
+        const words = [...find("phase-title").querySelectorAll("span > span")];
+        words.forEach((word, order) =>
+          rise(word, order, { opacity: 1, transform: "translateY(115%) rotate(4deg)" }),
+        );
+        [find("phase-about"), find("phase-status"), find("phase-next")].forEach((node, order) =>
+          rise(node, words.length + order, { opacity: 0, transform: "translateY(28px)" }),
         );
       }
     }

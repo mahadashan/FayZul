@@ -50,8 +50,9 @@ code, followed by the symbol table.
 your system's light or dark theme until you choose one. Fonts are bundled in
 `web/fonts` (SIL Open Font License), so the page works offline.
 
-The star lattice behind the page is `web/pattern.svg`. Its lights stand still if
-your system asks for reduced motion.
+The rosette behind the page has six rings, one for each phase, and a ring lights
+up when its phase completes. Animations are off if your system asks for reduced
+motion.
 
 ## Build and test
 

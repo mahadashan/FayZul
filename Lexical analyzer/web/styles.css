@@ -29,9 +29,9 @@
   --reader-soft: #b5d3c5;
   --accent: #ffbf3f;
   --on-accent: #12352b;
-  --lattice: #dde7dd;
-  --glow-warm: #f5b02e;
-  --glow-cool: #43b088;
+  --lattice: #d3dfd4;
+  --ring: #2f9a75;
+  --spring: linear(0, 0.075, 0.246, 0.451, 0.647, 0.812, 0.935, 1.017, 1.063, 1.082, 1.082, 1.07, 1.054, 1.037, 1.022, 1.01, 1.001, 0.996, 0.994, 0.993, 0.994, 0.995, 0.996, 0.998, 0.999, 1, 1);
   --keyword: #0a7350;
   --operator: #b01f78;
   --identifier: #1b62ad;
@@ -52,9 +52,8 @@
   --faded: #9bb8ab;
   --rule: #24473c;
   --wash: #173a30;
-  --lattice: #16382f;
-  --glow-warm: #b9862c;
-  --glow-cool: #2f8f6d;
+  --lattice: #1d4439;
+  --ring: #3fa580;
   --reader: #1b5243;
   --reader-text: #f1f8f2;
   --reader-soft: #b9d8ca;
@@ -97,6 +96,17 @@ button {
   cursor: pointer;
 }
 
+.solid,
+.quiet,
+.reader-nav button {
+  transition: scale 350ms var(--spring);
+}
+
+:is(.solid, .quiet, .reader-nav button):active {
+  scale: 0.94;
+  transition-duration: 80ms;
+}
+
 :focus-visible {
   outline: 2px solid currentColor;
   outline-offset: 2px;
@@ -112,68 +122,114 @@ main {
   padding: 0 2rem;
 }
 
-/* Backdrop: a star lattice in the tradition of Islamic tilework.
-
-   The lattice is a sheet of paper with the pattern cut out of it, and two soft
-   lights drift behind. Only transforms animate, so it costs next to nothing. */
+/* Backdrop: one rosette. Its rings are the phases of the compiler. */
 
 .backdrop {
   position: fixed;
   inset: 0;
   z-index: -1;
   overflow: hidden;
-  background: var(--lattice);
 }
 
-.backdrop span {
+.rosette {
+  --unit: calc(min(62rem, 125vh) / 1328);
   position: absolute;
-  inset: 0;
+  top: 0;
+  left: 0;
+  translate: 73vw 57vh;
+  transition:
+    translate 1300ms cubic-bezier(0.65, 0, 0.15, 1),
+    scale 1300ms cubic-bezier(0.65, 0, 0.15, 1),
+    opacity 600ms;
 }
 
-.backdrop .glow {
-  inset: auto;
-  top: -20vmax;
-  right: -15vmax;
-  width: 65vmax;
-  height: 65vmax;
-  background: radial-gradient(closest-side, var(--glow-warm), transparent);
-  animation: drift 26s ease-in-out infinite alternate;
+.in-lexical .rosette {
+  translate: 89vw 60vh;
+  scale: 1.12;
+}
+
+.in-lexical:is([data-view="dfa"], [data-view="table"]) .rosette {
+  opacity: 0.3;
+}
+
+.wheel {
+  position: absolute;
+  animation: orbit 260s linear infinite;
+}
+
+.ring {
+  position: absolute;
+  top: calc(var(--radius) * var(--unit) * -1);
+  left: calc(var(--radius) * var(--unit) * -1);
+  width: calc(var(--radius) * var(--unit) * 2);
+  height: calc(var(--radius) * var(--unit) * 2);
+  overflow: visible;
+  color: var(--lattice);
+  transition:
+    rotate 1500ms var(--spring) calc(var(--order) * 45ms),
+    scale 900ms cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 500ms,
+    color 700ms;
   will-change: transform;
 }
 
-.backdrop .glow + .glow {
-  top: 30vh;
-  right: 5vmax;
-  background: radial-gradient(closest-side, var(--glow-cool), transparent);
-  animation: drift-back 34s ease-in-out infinite alternate;
+.ring:first-of-type,
+.ring.is-lit {
+  color: var(--ring);
 }
 
-.backdrop .lattice {
-  background: var(--paper);
-  mask-image: url("/pattern.svg"), linear-gradient(#000, #000);
-  mask-size: 168px 168px, auto;
-  mask-position: right top, 0 0;
-  mask-composite: exclude;
-  will-change: transform;
+/* A completed phase sends a ripple through its ring. */
+.ring.is-lit {
+  animation: ripple 1100ms ease-out calc(var(--order) * 90ms);
 }
 
-/* Clears the pattern from behind the words: the left of the lexer's sheet, and
-   the middle of the other phases. */
-.backdrop .clearing {
-  background: linear-gradient(to right, var(--paper) 45%, transparent 105%);
-  transition: opacity 900ms ease;
+.ring.is-blocked {
+  color: var(--error);
 }
 
-.backdrop .clearing + .clearing {
-  background: radial-gradient(ellipse 58% 75% at 50% 58%, var(--paper) 45%, transparent);
+.ring-line {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linejoin: round;
+  animation: trace 1700ms cubic-bezier(0.5, 0, 0.1, 1) calc(var(--order) * 130ms) backwards;
 }
 
-body.in-lexical .clearing + .clearing,
-body:not(.in-lexical) .lattice + .clearing {
+.ring-fill {
+  fill: currentColor;
+  transition: fill 700ms;
+  animation: appear 600ms calc(900ms + var(--order) * 130ms) backwards;
+}
+
+.is-lit .ring-fill,
+.ring:not(.is-blocked):first-of-type .ring-fill {
+  fill: var(--accent);
+}
+
+/* Off the first phase, the medallion opens to make room for the figure. */
+body:not(.in-lexical) .ring:first-of-type {
+  scale: 1.7;
   opacity: 0;
 }
 
-/* Quieter behind the header, and wherever content reaches across the page. */
+#phase-figure {
+  position: absolute;
+  top: calc(-101 * var(--unit));
+  left: calc(-180 * var(--unit));
+  width: calc(360 * var(--unit));
+  overflow: visible;
+  transition:
+    scale 900ms var(--spring) 250ms,
+    opacity 400ms 250ms;
+}
+
+.in-lexical #phase-figure {
+  scale: 0.3;
+  opacity: 0;
+  transition-delay: 0ms;
+}
+
+/* Keeps the words on clean paper: the left of the page, and the header. */
 .backdrop::before,
 .backdrop::after {
   position: absolute;
@@ -183,42 +239,78 @@ body:not(.in-lexical) .lattice + .clearing {
 }
 
 .backdrop::before {
-  background: linear-gradient(var(--paper) 7rem, transparent 17rem);
-  opacity: 0.6;
+  background: linear-gradient(to right, var(--paper) 38%, transparent 76%);
 }
 
 .backdrop::after {
-  background: var(--paper);
-  opacity: 0;
-  transition: opacity 900ms ease;
+  background: linear-gradient(var(--paper) 9rem, transparent 15rem);
+  opacity: 0.8;
 }
 
-.in-lexical:is([data-view="dfa"], [data-view="table"]) .backdrop::after {
-  opacity: 0.6;
+@keyframes orbit {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@keyframes ripple {
+  0% {
+    scale: 1;
+  }
+
+  30% {
+    scale: 1.045;
+  }
+
+  100% {
+    scale: 1;
+  }
+}
+
+@keyframes trace {
+  from {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+  }
+
+  to {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
 }
 
 @media (max-width: 46rem) {
-  .backdrop::after,
-  .in-lexical:is([data-view="dfa"], [data-view="table"]) .backdrop::after {
-    opacity: 0.55;
+  .rosette {
+    --unit: 0.46px;
+    translate: 50vw 21.5rem;
   }
-}
 
-@keyframes drift {
-  to {
-    transform: translate(-28vmax, 38vmax);
+  .in-lexical .rosette {
+    translate: 100vw 70vh;
+    opacity: 0.45;
   }
-}
 
-@keyframes drift-back {
-  to {
-    transform: translate(-30vmax, -28vmax) scale(1.2);
+  .backdrop::before {
+    background: linear-gradient(transparent 26rem, var(--paper) 38rem);
+  }
+
+  .in-lexical .backdrop::before {
+    background: none;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .backdrop .glow {
-    animation: none;
+  .rosette,
+  .rosette *,
+  .marker {
+    animation: none !important;
+    transition: none !important;
   }
 }
 
@@ -386,24 +478,21 @@ body:not(.in-lexical) :is(#open-file, #load-example, #clear-source) {
   content: "";
   transform: rotate(45deg);
   transition:
-    transform 350ms cubic-bezier(0.3, 1.4, 0.5, 1),
+    transform 900ms var(--spring) var(--wait),
     background 250ms var(--wait),
     border-color 250ms var(--wait);
 }
 
 .is-complete .track::after {
+  transform: rotate(225deg);
   background: var(--keyword);
   border-color: var(--keyword);
-}
-
-.phase a:hover .track::after {
-  transform: rotate(45deg) scale(1.2);
 }
 
 .is-current .track::after {
   background: var(--accent);
   border-color: var(--ink);
-  transform: rotate(45deg) scale(1.35);
+  transform: rotate(225deg) scale(1.4);
 }
 
 .is-blocked .track::after {
@@ -421,22 +510,19 @@ body:not(.in-lexical) :is(#open-file, #load-example, #clear-source) {
 
 .placeholder {
   flex: 1;
-  padding: 1.5rem 2rem 3rem;
+  width: 100%;
+  max-width: 76rem;
+  margin: 0 auto;
+  padding: 1rem 2rem 5rem;
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: flex-start;
   justify-content: center;
-  text-align: center;
-}
-
-.placeholder svg {
-  width: min(24rem, 100%);
-  overflow: visible;
 }
 
 .figure-dot {
   fill: var(--keyword);
-  transition: transform 800ms cubic-bezier(0.3, 0.9, 0.2, 1);
+  transition: transform 1100ms var(--spring);
 }
 
 .figure-dot:nth-of-type(3n) {
@@ -445,7 +531,7 @@ body:not(.in-lexical) :is(#open-file, #load-example, #clear-source) {
 
 .figure-line {
   fill: none;
-  stroke: var(--rule);
+  stroke: var(--faded);
   stroke-width: 3;
   stroke-dasharray: 1;
   animation: draw-line 600ms 550ms ease-in-out backwards;
@@ -464,19 +550,30 @@ body:not(.in-lexical) :is(#open-file, #load-example, #clear-source) {
 }
 
 .placeholder h2 {
-  margin: 2rem 0 0;
-  font-size: clamp(2.25rem, 6vw, 4.5rem);
+  max-width: 8.5em;
+  margin: 0;
+  font-size: clamp(2.75rem, 6.4vw, 5.75rem);
   font-weight: 700;
-  letter-spacing: -0.035em;
-  line-height: 1.05;
-  text-wrap: balance;
+  letter-spacing: -0.045em;
+  line-height: 0.98;
+}
+
+.placeholder h2 > span {
+  margin: -0.1em 0 -0.18em;
+  padding: 0.1em 0.06em 0.18em 0;
+  display: inline-block;
+  overflow: clip;
+}
+
+.placeholder h2 > span > span {
+  display: inline-block;
+  transform-origin: left bottom;
 }
 
 .placeholder-about {
-  max-width: 34rem;
-  margin: 1rem auto 0;
+  max-width: 27rem;
+  margin: 1.5rem 0 0;
   font-size: 1.25rem;
-  text-wrap: balance;
 }
 
 .placeholder-status {
@@ -542,6 +639,7 @@ body:not(.in-lexical) :is(#open-file, #load-example, #clear-source) {
 }
 
 .views {
+  position: relative;
   display: flex;
   gap: 1.5rem;
   font-size: 1.125rem;
@@ -550,7 +648,6 @@ body:not(.in-lexical) :is(#open-file, #load-example, #clear-source) {
 .views button {
   padding: 0.15rem 0;
   color: var(--faded);
-  border-bottom: 3px solid transparent;
 }
 
 .views button:hover {
@@ -559,8 +656,19 @@ body:not(.in-lexical) :is(#open-file, #load-example, #clear-source) {
 
 .views button[aria-selected="true"] {
   color: var(--ink);
-  border-color: var(--accent);
   font-weight: 600;
+}
+
+/* One underline that slides between the views. */
+.marker {
+  position: absolute;
+  bottom: -3px;
+  left: 0;
+  width: 1px;
+  height: 3px;
+  background: var(--accent);
+  transform-origin: left;
+  transition: transform 550ms var(--spring);
 }
 
 .count {
@@ -867,10 +975,10 @@ main {
 
 .state {
   opacity: 0;
-  transform: scale(0.8);
+  transform: scale(0.5);
   transition:
     opacity 250ms 380ms,
-    transform 350ms 380ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    transform 800ms 330ms var(--spring);
 }
 
 .state.is-built {
@@ -1089,16 +1197,6 @@ td {
   background: var(--reader);
 }
 
-.reader::before {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: linear-gradient(to right, transparent 35%, var(--reader-soft));
-  mask: url("/pattern.svg") right center / 168px 168px;
-  opacity: 0.2;
-  content: "";
-}
-
 .reader-body {
   min-width: 0;
   flex: 1;
@@ -1216,6 +1314,11 @@ td {
 
   .appendix {
     padding-left: 0;
+  }
+
+  .placeholder {
+    padding: 0 1rem 2.5rem;
+    justify-content: flex-end;
   }
 
   .dfa-bar {
