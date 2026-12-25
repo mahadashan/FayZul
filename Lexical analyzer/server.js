@@ -13,6 +13,7 @@ const staticFiles = {
   "/app.js": ["app.js", "text/javascript; charset=utf-8"],
   "/dfa.js": ["dfa.js", "text/javascript; charset=utf-8"],
   "/phases.js": ["phases.js", "text/javascript; charset=utf-8"],
+  "/pattern.svg": ["pattern.svg", "image/svg+xml"],
   "/styles.css": ["styles.css", "text/css; charset=utf-8"],
   "/fonts/spline-sans.woff2": ["fonts/spline-sans.woff2", "font/woff2"],
   "/fonts/spline-sans-mono.woff2": ["fonts/spline-sans-mono.woff2", "font/woff2"],

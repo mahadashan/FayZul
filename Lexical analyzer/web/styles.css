@@ -29,6 +29,9 @@
   --reader-soft: #b5d3c5;
   --accent: #ffbf3f;
   --on-accent: #12352b;
+  --lattice: #dde7dd;
+  --glow-warm: #f5b02e;
+  --glow-cool: #43b088;
   --keyword: #0a7350;
   --operator: #b01f78;
   --identifier: #1b62ad;
@@ -49,6 +52,9 @@
   --faded: #9bb8ab;
   --rule: #24473c;
   --wash: #173a30;
+  --lattice: #16382f;
+  --glow-warm: #b9862c;
+  --glow-cool: #2f8f6d;
   --reader: #1b5243;
   --reader-text: #f1f8f2;
   --reader-soft: #b9d8ca;
@@ -104,6 +110,116 @@ main {
   max-width: 76rem;
   margin: 0 auto;
   padding: 0 2rem;
+}
+
+/* Backdrop: a star lattice in the tradition of Islamic tilework.
+
+   The lattice is a sheet of paper with the pattern cut out of it, and two soft
+   lights drift behind. Only transforms animate, so it costs next to nothing. */
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  background: var(--lattice);
+}
+
+.backdrop span {
+  position: absolute;
+  inset: 0;
+}
+
+.backdrop .glow {
+  inset: auto;
+  top: -20vmax;
+  right: -15vmax;
+  width: 65vmax;
+  height: 65vmax;
+  background: radial-gradient(closest-side, var(--glow-warm), transparent);
+  animation: drift 26s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+.backdrop .glow + .glow {
+  top: 30vh;
+  right: 5vmax;
+  background: radial-gradient(closest-side, var(--glow-cool), transparent);
+  animation: drift-back 34s ease-in-out infinite alternate;
+}
+
+.backdrop .lattice {
+  background: var(--paper);
+  mask-image: url("/pattern.svg"), linear-gradient(#000, #000);
+  mask-size: 168px 168px, auto;
+  mask-position: right top, 0 0;
+  mask-composite: exclude;
+  will-change: transform;
+}
+
+/* Clears the pattern from behind the words: the left of the lexer's sheet, and
+   the middle of the other phases. */
+.backdrop .clearing {
+  background: linear-gradient(to right, var(--paper) 45%, transparent 105%);
+  transition: opacity 900ms ease;
+}
+
+.backdrop .clearing + .clearing {
+  background: radial-gradient(ellipse 58% 75% at 50% 58%, var(--paper) 45%, transparent);
+}
+
+body.in-lexical .clearing + .clearing,
+body:not(.in-lexical) .lattice + .clearing {
+  opacity: 0;
+}
+
+/* Quieter behind the header, and wherever content reaches across the page. */
+.backdrop::before,
+.backdrop::after {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  content: "";
+}
+
+.backdrop::before {
+  background: linear-gradient(var(--paper) 7rem, transparent 17rem);
+  opacity: 0.6;
+}
+
+.backdrop::after {
+  background: var(--paper);
+  opacity: 0;
+  transition: opacity 900ms ease;
+}
+
+.in-lexical:is([data-view="dfa"], [data-view="table"]) .backdrop::after {
+  opacity: 0.6;
+}
+
+@media (max-width: 46rem) {
+  .backdrop::after,
+  .in-lexical:is([data-view="dfa"], [data-view="table"]) .backdrop::after {
+    opacity: 0.55;
+  }
+}
+
+@keyframes drift {
+  to {
+    transform: translate(-28vmax, 38vmax);
+  }
+}
+
+@keyframes drift-back {
+  to {
+    transform: translate(-30vmax, -28vmax) scale(1.2);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .backdrop .glow {
+    animation: none;
+  }
 }
 
 /* Masthead */
@@ -408,7 +524,21 @@ body:not(.in-lexical) :is(#open-file, #load-example, #clear-source) {
   flex-wrap: wrap;
   align-items: baseline;
   gap: 0.5rem 1.5rem;
+}
+
+/* Full width, so scrolled code never shows beside it. */
+.controls::before {
+  position: absolute;
+  inset: 0 calc(50% - 50vw);
+  z-index: -1;
   background: var(--paper);
+  opacity: 0;
+  content: "";
+  transition: opacity 200ms;
+}
+
+.controls.is-stuck::before {
+  opacity: 1;
 }
 
 .views {
@@ -957,6 +1087,16 @@ td {
   gap: 2rem;
   color: var(--reader-text);
   background: var(--reader);
+}
+
+.reader::before {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(to right, transparent 35%, var(--reader-soft));
+  mask: url("/pattern.svg") right center / 168px 168px;
+  opacity: 0.2;
+  content: "";
 }
 
 .reader-body {

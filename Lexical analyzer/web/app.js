@@ -592,6 +592,7 @@ function setView(name, { split = true } = {}) {
   const changed = view !== name;
   if (view === "dfa" && changed) dfa.pause();
   view = name;
+  document.body.dataset.view = name;
   // The colour key has nothing to highlight in the diagram.
   $("#key").hidden = name === "dfa";
   for (const other of viewNames) {
@@ -669,6 +670,16 @@ function splitApart() {
     });
   }
 }
+
+// The sticky controls only need a background once code scrolls beneath them.
+addEventListener(
+  "scroll",
+  () => {
+    const controls = $(".controls");
+    controls.classList.toggle("is-stuck", controls.getBoundingClientRect().top <= 0);
+  },
+  { passive: true },
+);
 
 /* ---------- Page actions ---------- */
 
