@@ -31,6 +31,7 @@
   --on-accent: #12352b;
   --lattice: #d3dfd4;
   --ring: #2f9a75;
+  --scroll-thumb: #9db3a6;
   --spring: linear(0, 0.075, 0.246, 0.451, 0.647, 0.812, 0.935, 1.017, 1.063, 1.082, 1.082, 1.07, 1.054, 1.037, 1.022, 1.01, 1.001, 0.996, 0.994, 0.993, 0.994, 0.995, 0.996, 0.998, 0.999, 1, 1);
   --keyword: #0a7350;
   --operator: #b01f78;
@@ -54,6 +55,7 @@
   --wash: #173a30;
   --lattice: #1d4439;
   --ring: #3fa580;
+  --scroll-thumb: #477264;
   --reader: #1b5243;
   --reader-text: #f1f8f2;
   --reader-soft: #b9d8ca;
@@ -75,6 +77,50 @@
 
 html {
   scroll-padding: 6rem 0 9rem;
+}
+
+/* Scroll bars: a slim rounded thumb with no track or arrows. It thickens under
+   the pointer and turns marigold while it is dragged. Touch screens keep their
+   own bars. */
+@media (hover: hover) {
+  ::-webkit-scrollbar {
+    width: 14px;
+    height: 14px;
+  }
+
+  ::-webkit-scrollbar-track,
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-button {
+    display: none;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    min-width: 48px;
+    min-height: 48px;
+    border: 5px solid transparent;
+    border-radius: 7px;
+    background: var(--scroll-thumb) padding-box;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    border-width: 3px;
+    background-color: var(--faded);
+  }
+
+  ::-webkit-scrollbar-thumb:active {
+    border-width: 3px;
+    background-color: var(--accent);
+  }
+
+  @supports not selector(::-webkit-scrollbar) {
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: var(--scroll-thumb) transparent;
+    }
+  }
 }
 
 body {
@@ -143,13 +189,21 @@ main {
     opacity 600ms;
 }
 
-.in-lexical .rosette {
+.at-work .rosette {
   translate: 89vw 60vh;
   scale: 1.12;
 }
 
 .in-lexical:is([data-view="dfa"], [data-view="table"]) .rosette {
   opacity: 0.3;
+}
+
+.in-syntax .rosette {
+  opacity: 0.12;
+}
+
+.in-syntax[data-step="ambiguity"] .rosette {
+  opacity: 0.4;
 }
 
 .wheel {
@@ -207,7 +261,7 @@ main {
 }
 
 /* Off the first phase, the medallion opens to make room for the figure. */
-body:not(.in-lexical) .ring:first-of-type {
+body:not(.at-work) .ring:first-of-type {
   scale: 1.7;
   opacity: 0;
 }
@@ -223,7 +277,7 @@ body:not(.in-lexical) .ring:first-of-type {
     opacity 400ms 250ms;
 }
 
-.in-lexical #phase-figure {
+.at-work #phase-figure {
   scale: 0.3;
   opacity: 0;
   transition-delay: 0ms;
@@ -291,16 +345,21 @@ body:not(.in-lexical) .ring:first-of-type {
     translate: 50vw 21.5rem;
   }
 
-  .in-lexical .rosette {
+  .at-work .rosette {
     translate: 100vw 70vh;
     opacity: 0.45;
+  }
+
+  .in-syntax .rosette,
+  .in-syntax[data-step] .rosette {
+    opacity: 0.15;
   }
 
   .backdrop::before {
     background: linear-gradient(transparent 26rem, var(--paper) 38rem);
   }
 
-  .in-lexical .backdrop::before {
+  .at-work .backdrop::before {
     background: none;
   }
 }
@@ -623,12 +682,13 @@ body:not(.in-lexical) :is(#open-file, #load-example, #clear-source) {
   gap: 0.5rem 1.5rem;
 }
 
-/* Full width, so scrolled code never shows beside it. */
+/* Full width, so scrolled code never shows beside it. The image is painted past
+   the box's edges, which doesn't make the page scroll sideways. */
 .controls::before {
   position: absolute;
-  inset: 0 calc(50% - 50vw);
+  inset: 0;
   z-index: -1;
-  background: var(--paper);
+  border-image: linear-gradient(var(--paper), var(--paper)) fill 0 / 0 / 0 100vw;
   opacity: 0;
   content: "";
   transition: opacity 200ms;
@@ -960,7 +1020,8 @@ main {
   opacity: 0.4;
 }
 
-.dfa-scroll {
+.dfa-scroll,
+.wide {
   overflow-x: auto;
 }
 
@@ -1092,6 +1153,749 @@ main {
   }
 }
 
+/* Syntax Analyzer */
+
+.step-number {
+  margin-right: 0.35rem;
+  color: var(--faded);
+  font-size: 0.875rem;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.source-choice {
+  display: flex;
+  gap: 1.1rem;
+}
+
+.controls .source-choice {
+  margin-left: auto;
+}
+
+.source-choice button {
+  color: var(--faded);
+}
+
+.source-choice button:hover {
+  color: var(--ink);
+}
+
+/* The dot of ف marks the choice. */
+.source-choice button::before {
+  width: 0.5rem;
+  height: 0.5rem;
+  margin: 0 0.5rem 0.1rem 0;
+  display: inline-block;
+  border: 1.5px solid var(--faded);
+  content: "";
+  transform: rotate(45deg);
+  transition: transform 500ms var(--spring);
+}
+
+.source-choice button[aria-pressed="true"] {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.source-choice button[aria-pressed="true"]::before {
+  background: var(--accent);
+  border-color: var(--ink);
+  transform: rotate(225deg) scale(1.25);
+}
+
+.scope {
+  margin: -0.3rem -0.65rem 0 1.5rem;
+  float: right;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.summary {
+  max-width: 54rem;
+  margin: 0 0 1.25rem;
+  color: var(--faded);
+}
+
+.symbol {
+  color: var(--kind, var(--ink));
+}
+
+.rule,
+.lookaheads,
+.legend .symbol {
+  font-family: var(--mono);
+  font-size: 0.9375rem;
+  font-variant-ligatures: none;
+}
+
+.rule-dot {
+  color: var(--operator);
+  font-weight: 700;
+}
+
+.lookaheads {
+  color: var(--identifier);
+}
+
+.canvas {
+  max-height: max(20rem, calc(100vh - 25.5rem));
+  overflow: auto;
+  cursor: grab;
+  overscroll-behavior: contain;
+}
+
+.canvas:active {
+  cursor: grabbing;
+}
+
+.canvas svg {
+  display: block;
+  user-select: none;
+}
+
+.canvas-bar {
+  min-height: 2.25rem;
+  margin-bottom: 0.75rem;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1.5rem;
+}
+
+.canvas-bar .summary {
+  margin: 0;
+}
+
+.canvas-bar .quiet {
+  margin-right: -0.65rem;
+  flex: none;
+}
+
+/* 1. Ambiguity */
+
+#view-ambiguity h2 {
+  margin: 0;
+  font-size: clamp(2.25rem, 4.5vw, 3.5rem);
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 1.05;
+}
+
+.lead {
+  max-width: 44rem;
+  margin: 1rem 0 0;
+  font-size: 1.125rem;
+}
+
+.tree-figures {
+  margin: 1.75rem 0 2rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2rem 5rem;
+}
+
+.tree-figure {
+  margin: 0;
+}
+
+.tree-figure svg {
+  max-width: 100%;
+  display: block;
+}
+
+.tree-figure figcaption {
+  margin-top: 0.5rem;
+}
+
+.tree-figure strong {
+  display: block;
+  font-weight: 600;
+}
+
+.tree-figure figcaption span {
+  color: var(--faded);
+  font: 400 0.875rem var(--mono);
+}
+
+/* 2. Grammar */
+
+.rules {
+  margin: 0;
+  padding: 0;
+  columns: 3 19rem;
+  column-gap: 2rem;
+  list-style: none;
+}
+
+.rules li {
+  padding: 0.2rem 0;
+  display: flex;
+  break-inside: avoid;
+}
+
+.rules .is-unused {
+  opacity: 0.45;
+}
+
+.rule-number {
+  width: 2.5rem;
+  flex: none;
+  color: var(--faded);
+  font-variant-numeric: tabular-nums;
+}
+
+.legends-title {
+  margin: 3rem 0 0.75rem;
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.legends {
+  display: grid;
+  grid-template-columns: 1fr 1.6fr;
+  align-items: start;
+  gap: 2rem 4rem;
+}
+
+.legend .words {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1rem;
+  font-family: var(--mono);
+  font-size: 0.9375rem;
+  font-variant-ligatures: none;
+}
+
+/* 3. Item sets */
+
+.sets {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 21rem;
+  gap: 2rem;
+}
+
+.sets.is-alone {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.is-alone .canvas {
+  max-height: none;
+}
+
+.item-sets {
+  font: 400 13px var(--mono);
+  font-variant-ligatures: none;
+}
+
+.item-sets text {
+  fill: var(--ink);
+  white-space: pre;
+}
+
+.item-box {
+  animation: settle 700ms calc(150ms + min(var(--order), 30) * 45ms) var(--spring) backwards;
+}
+
+.item-box[role="button"] {
+  cursor: pointer;
+}
+
+.item-box:focus-visible {
+  outline: 0;
+}
+
+.item-box rect {
+  fill: var(--paper);
+  stroke: var(--ink);
+  stroke-width: 1.5;
+}
+
+.item-box:is(:hover, :focus-visible)[role="button"] rect {
+  fill: var(--wash);
+}
+
+.item-box.is-selected rect {
+  stroke: var(--accent);
+  stroke-width: 4;
+}
+
+.item-sets .box-title {
+  font: 600 15px var(--sans);
+}
+
+.item-sets .item-dot {
+  fill: var(--operator);
+  font-weight: 700;
+}
+
+.item-sets .lookaheads {
+  font-size: 13px;
+  fill: var(--identifier);
+}
+
+.item-sets :is(.more, .return) {
+  fill: var(--faded);
+}
+
+.arrow path {
+  fill: none;
+  stroke: var(--faded);
+  stroke-width: 1.5;
+}
+
+.arrow-line {
+  stroke-dasharray: 1;
+  animation: draw-line 450ms calc(min(var(--order), 30) * 45ms) ease-in-out backwards;
+}
+
+.arrow :is(.arrow-head, text) {
+  animation: appear 250ms calc(350ms + min(var(--order), 30) * 45ms) backwards;
+}
+
+.arrow text {
+  fill: var(--operator);
+  stroke: var(--paper);
+  stroke-width: 5;
+  paint-order: stroke;
+  font: 500 14px var(--sans);
+}
+
+@keyframes settle {
+  from {
+    opacity: 0;
+    transform: translateX(-16px);
+  }
+}
+
+.state-detail {
+  max-height: max(20rem, calc(100vh - 25.5rem));
+  overflow: auto;
+}
+
+.state-detail h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.75rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.state-detail h3 {
+  margin: 1.25rem 0 0.4rem;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.items {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.items li {
+  padding: 0.35rem 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+/* The first items define the state; the closure adds the rest. */
+.items .starts-closure {
+  border-top: 2px solid var(--ink);
+}
+
+.items .lookaheads {
+  display: block;
+  font-size: 0.8125rem;
+}
+
+.arrows {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1.1rem;
+}
+
+.arrows button:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+/* 4 and 6. Parsing tables */
+
+.wide {
+  max-width: 100%;
+}
+
+.parse-table {
+  width: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+#view-clr .wide,
+#view-lalr .wide {
+  max-height: max(20rem, calc(100vh - 25.5rem));
+  overflow: auto;
+}
+
+.parse-table :is(th, td) {
+  min-width: 3.25rem;
+  padding: 0.35rem 0.6rem;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.parse-table thead {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--paper);
+}
+
+.parse-table thead th {
+  border-bottom: 0;
+}
+
+.parse-table thead tr:last-child th,
+.parse-table .groups th:first-child {
+  color: var(--kind, var(--ink));
+  border-bottom: 2px solid var(--ink);
+  font-weight: 500;
+}
+
+.parse-table .groups th {
+  text-align: left;
+  font-size: 0.875rem;
+}
+
+.parse-table .groups th:first-child {
+  font-size: inherit;
+  vertical-align: bottom;
+}
+
+.parse-table :is(.groups th:first-child, tbody th) {
+  position: sticky;
+  left: 0;
+  background: var(--paper);
+}
+
+.parse-table tbody th {
+  border-bottom: 1px solid var(--rule);
+}
+
+.parse-table tbody button {
+  font-weight: 600;
+}
+
+.parse-table tbody button:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.parse-table .starts-goto {
+  border-left: 2px solid var(--ink);
+}
+
+.parse-table [data-move="S"] {
+  color: var(--identifier);
+}
+
+.parse-table [data-move="R"] {
+  color: var(--operator);
+}
+
+.parse-table [data-move="A"] {
+  color: var(--keyword);
+  font-weight: 700;
+}
+
+.parse-table .is-used {
+  background: color-mix(in srgb, var(--accent) 30%, transparent);
+  font-weight: 600;
+}
+
+.parse-table .is-error {
+  color: var(--paper);
+  background: var(--error);
+  font-weight: 600;
+}
+
+.parse-table tbody tr:hover td:not(.is-used, .is-error) {
+  background: var(--wash);
+}
+
+/* 5. Merge */
+
+.merges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2.5rem 5rem;
+}
+
+.merge-group {
+  max-width: 100%;
+}
+
+.merge-group h2 {
+  margin: 0 0 0.35rem;
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.merge-group mark {
+  padding: 0.05rem 0.45rem;
+  color: var(--on-accent);
+  background: var(--accent);
+}
+
+.merge-group table {
+  width: auto;
+}
+
+.merge-group :is(th, td) {
+  max-width: 34rem;
+  padding-right: 2.5rem;
+}
+
+.merge-group th .rule {
+  white-space: nowrap;
+}
+
+.merge-group .is-merged td {
+  border-top: 2px solid var(--ink);
+  border-bottom: 0;
+  font-weight: 600;
+}
+
+/* 7. Stack */
+
+#tree-canvas {
+  max-height: max(14rem, calc(100vh - 34rem));
+}
+
+.syntax-input span:is(*, .is-reading) {
+  padding: 0.15rem 0.45rem;
+}
+
+.stack-tape {
+  margin: 0.75rem 0 1rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 0.5rem 0;
+  font: 500 1.0625rem/1.5rem var(--mono);
+  font-variant-ligatures: none;
+}
+
+.dfa-tape .is-wrong {
+  color: var(--paper);
+  background: var(--error);
+}
+
+/* Room for two rows, so the tree below keeps still. */
+.stack-tape.is-long {
+  min-height: 5.25rem;
+}
+
+.stack-cell {
+  position: relative;
+  min-width: 2.5rem;
+  margin-right: -1.5px;
+  padding: 0.4rem 0.55rem;
+  background: var(--paper);
+  border: 1.5px solid var(--ink);
+  text-align: center;
+}
+
+.stack-state {
+  color: var(--faded);
+}
+
+.stack-cell.is-new {
+  color: var(--on-accent);
+  background: var(--accent);
+  animation: push 450ms var(--spring);
+}
+
+.stack-cell.is-popped {
+  color: var(--faded);
+  background: none;
+  border-color: var(--rule);
+}
+
+/* The pen stroke through a popped entry. */
+.stack-cell.is-popped::after {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to bottom right,
+    transparent calc(50% - 1px),
+    var(--error) calc(50% - 1px) calc(50% + 1px),
+    transparent calc(50% + 1px)
+  );
+  content: "";
+}
+
+.stack-cell.is-crossing::after {
+  animation: strike 260ms ease-out;
+}
+
+@keyframes push {
+  from {
+    opacity: 0;
+    transform: translateY(-1.25rem);
+  }
+}
+
+@keyframes strike {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+
+  to {
+    clip-path: inset(0);
+  }
+}
+
+.appendix.syntax-errors {
+  margin: 0 0 2rem;
+  padding: 0;
+}
+
+.appendix.syntax-errors h2 {
+  margin: 0;
+  color: var(--error);
+}
+
+.syntax-errors button {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.appendix.moves {
+  padding-left: 0;
+}
+
+.moves td {
+  font-variant-numeric: tabular-nums;
+}
+
+.moves :is(.move-stack, .move-input) {
+  font-family: var(--mono);
+  font-size: 0.875rem;
+  font-variant-ligatures: none;
+}
+
+.moves .move-stack {
+  max-width: 34rem;
+}
+
+.moves td button {
+  text-align: left;
+  white-space: pre-wrap;
+}
+
+.moves tbody tr {
+  cursor: pointer;
+}
+
+.moves tbody tr:hover,
+.moves tbody tr.is-selected {
+  background: var(--wash);
+}
+
+.moves tbody tr[data-kind="error"] {
+  color: var(--error);
+  font-weight: 600;
+}
+
+.reader-move {
+  flex: none;
+}
+
+/* Trees */
+
+.tree-node {
+  opacity: 0;
+  transform: scale(0.5);
+  transition:
+    opacity 200ms,
+    transform 600ms var(--spring);
+}
+
+.tree-node.is-built {
+  opacity: 1;
+  transform: none;
+}
+
+.tree-node rect {
+  fill: var(--paper);
+  stroke: var(--ink);
+  stroke-width: 1.5;
+  transition: fill 300ms;
+}
+
+.tree-node text {
+  fill: var(--kind, var(--ink));
+  font: 500 15px var(--sans);
+}
+
+.tree-node.is-leaf text {
+  stroke: var(--paper);
+  stroke-width: 5;
+  paint-order: stroke;
+  font-weight: 600;
+}
+
+.tree-node .note {
+  font: 400 12px var(--mono);
+}
+
+.tree-node.is-leaf .note {
+  fill: var(--faded);
+  font-weight: 400;
+}
+
+.tree-node.is-new rect {
+  fill: var(--accent);
+}
+
+.tree-node.is-new:not(.is-leaf) text {
+  fill: var(--on-accent);
+}
+
+.branch {
+  fill: none;
+  stroke: var(--faded);
+  stroke-width: 1.5;
+  opacity: 0;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+}
+
+.branch.is-built {
+  opacity: 1;
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset 420ms ease-in-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #phase-syntax * {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .source-choice button::before {
+    transition: none;
+  }
+}
+
+@media (max-width: 68rem) {
+  .sets {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .state-detail {
+    max-height: none;
+  }
+}
+
 /* Tables */
 
 table {
@@ -1189,7 +1993,7 @@ td {
   bottom: 0;
   z-index: 2;
   min-height: 6.5rem;
-  padding: 0.5rem max(2rem, calc((100vw - 76rem) / 2 + 2rem));
+  padding: 0.5rem max(2rem, calc((100% - 76rem) / 2 + 2rem));
   display: flex;
   align-items: center;
   gap: 2rem;
@@ -1327,7 +2131,34 @@ td {
   }
 
   .views {
+    max-width: 100%;
+    margin-bottom: -6px;
+    padding-bottom: 6px;
     gap: 1.1rem;
+    overflow-x: auto;
+    white-space: nowrap;
+    scrollbar-width: none;
+  }
+
+  .views button {
+    flex: none;
+  }
+
+  .marker {
+    bottom: 3px;
+  }
+
+  .controls .source-choice {
+    margin: 0;
+  }
+
+  .scope {
+    margin: 0 0 0.75rem -0.65rem;
+    float: none;
+  }
+
+  .legends {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   th,
