@@ -5,7 +5,18 @@ const { spawn, spawnSync } = require("node:child_process");
 
 const root = __dirname;
 const buildDir = path.join(root, "build");
-const lexerPath = path.join(buildDir, "lexer.exe");
+const lexer = {
+  name: "lexer",
+  path: path.join(buildDir, "lexer.exe"),
+  sources: ["main.cpp", "lexer.cpp"],
+  headers: ["lexer.h", "token.h", "json.h"],
+};
+const parser = {
+  name: "parser",
+  path: path.join(buildDir, "parser.exe"),
+  sources: ["parser_main.cpp", "parser.cpp", "tables.cpp", "grammar.cpp", "lexer.cpp"],
+  headers: ["parser.h", "tables.h", "grammar.h", "lexer.h", "token.h", "json.h"],
+};
 const maxRequestBytes = 1024 * 1024;
 const port = Number(process.env.PORT || 4173);
 const staticFiles = {
@@ -14,6 +25,8 @@ const staticFiles = {
   "/dfa.js": ["dfa.js", "text/javascript; charset=utf-8"],
   "/phases.js": ["phases.js", "text/javascript; charset=utf-8"],
   "/rosette.js": ["rosette.js", "text/javascript; charset=utf-8"],
+  "/syntax.js": ["syntax.js", "text/javascript; charset=utf-8"],
+  "/tree.js": ["tree.js", "text/javascript; charset=utf-8"],
   "/styles.css": ["styles.css", "text/css; charset=utf-8"],
   "/fonts/spline-sans.woff2": ["fonts/spline-sans.woff2", "font/woff2"],
   "/fonts/spline-sans-mono.woff2": ["fonts/spline-sans-mono.woff2", "font/woff2"],
@@ -51,16 +64,15 @@ function compilerCandidates() {
   return [...new Set(candidates)];
 }
 
-function buildLexerIfNeeded() {
-  const sourceFiles = ["main.cpp", "lexer.cpp", "lexer.h", "token.h"].map(
-    (file) => path.join(root, file),
-  );
+function buildIfNeeded(program) {
   const newestSource = Math.max(
-    ...sourceFiles.map((file) => fs.statSync(file).mtimeMs),
+    ...[...program.sources, ...program.headers].map(
+      (file) => fs.statSync(path.join(root, file)).mtimeMs,
+    ),
   );
 
   try {
-    if (fs.statSync(lexerPath).mtimeMs >= newestSource) return;
+    if (fs.statSync(program.path).mtimeMs >= newestSource) return;
   } catch {
     // Build the executable when it is missing.
   }
@@ -72,14 +84,14 @@ function buildLexerIfNeeded() {
       compiler,
       [
         "-std=c++17",
+        "-O1",
         "-Wall",
         "-Wextra",
         "-pedantic",
         "-I.",
         "-o",
-        lexerPath,
-        "main.cpp",
-        "lexer.cpp",
+        program.path,
+        ...program.sources,
       ],
       { cwd: root, encoding: "utf8", windowsHide: true },
     );
@@ -89,19 +101,24 @@ function buildLexerIfNeeded() {
       : (result.stderr || "Compiler exited unsuccessfully").trim();
   }
 
-  throw new Error(`Could not build the FayZul lexer. ${lastError}`);
+  throw new Error(`Could not build the FayZul ${program.name}. ${lastError}`);
 }
 
 function sendJson(response, status, value) {
+  sendJsonText(response, status, JSON.stringify(value));
+}
+
+function sendJsonText(response, status, text) {
   response.writeHead(status, {
     "Content-Type": "application/json; charset=utf-8",
     "Cache-Control": "no-store",
     "X-Content-Type-Options": "nosniff",
   });
-  response.end(JSON.stringify(value));
+  response.end(text);
 }
 
-function runLexer(source) {
+// Runs a program and resolves with the JSON text it prints.
+function run(program, mode, input) {
   return new Promise((resolve, reject) => {
     const env = { ...process.env };
     const mingwBin = mingwBinDirectory();
@@ -110,7 +127,7 @@ function runLexer(source) {
         .filter(Boolean)
         .join(path.delimiter);
     }
-    const child = spawn(lexerPath, ["--json"], {
+    const child = spawn(program.path, [mode], {
       cwd: root,
       env,
       windowsHide: true,
@@ -139,29 +156,28 @@ function runLexer(source) {
     child.on("close", (code) => {
       clearTimeout(timer);
       if (timedOut) {
-        reject(new Error("Lexer timed out while processing the source."));
+        reject(new Error(`The ${program.name} took too long to read the source.`));
         return;
       }
       if (code !== 0) {
         reject(
           new Error(
             stderr.trim() ||
-              `Lexer process failed with exit code ${String(code)}.`,
+              `The ${program.name} failed with exit code ${String(code)}.`,
           ),
         );
         return;
       }
-      try {
-        resolve(JSON.parse(stdout));
-      } catch {
-        reject(new Error("Lexer returned invalid response data."));
-      }
+      resolve(stdout);
     });
-    child.stdin.end(source, "utf8");
+    // A program that stops early closes its input; its exit code says why.
+    child.stdin.on("error", () => {});
+    child.stdin.end(input, "utf8");
   });
 }
 
-async function handleTokenize(request, response) {
+// Sends the source in the request to a program, and its answer back.
+function handleSource(program, request, response) {
   let size = 0;
   const chunks = [];
   let tooLarge = false;
@@ -195,14 +211,27 @@ async function handleTokenize(request, response) {
     }
 
     try {
-      sendJson(response, 200, await runLexer(payload.source));
+      sendJsonText(response, 200, await run(program, "--json", payload.source));
     } catch (error) {
-      const message = error instanceof Error ? error.message : "Lexer failed.";
+      const message = error instanceof Error ? error.message : `The ${program.name} failed.`;
       sendJson(response, message.startsWith("[Lexer Error]") ? 422 : 500, {
         error: message,
       });
     }
   });
+}
+
+// The parsing tables depend only on the grammar, so they are built once.
+const tableModes = { "/api/tables": "--tables", "/api/class-example": "--class" };
+const tableTexts = {};
+
+async function handleTables(pathname, response) {
+  try {
+    tableTexts[pathname] ??= await run(parser, tableModes[pathname], "");
+    sendJsonText(response, 200, tableTexts[pathname]);
+  } catch (error) {
+    sendJson(response, 500, { error: error.message });
+  }
 }
 
 function serveStatic(request, response, pathname) {
@@ -230,7 +259,8 @@ function serveStatic(request, response, pathname) {
 }
 
 try {
-  buildLexerIfNeeded();
+  buildIfNeeded(lexer);
+  buildIfNeeded(parser);
 } catch (error) {
   console.error(error instanceof Error ? error.message : error);
   process.exitCode = 1;
@@ -240,13 +270,21 @@ try {
 const server = http.createServer((request, response) => {
   const url = new URL(request.url, "http://127.0.0.1");
   if (url.pathname === "/api/tokenize" && request.method === "POST") {
-    handleTokenize(request, response);
+    handleSource(lexer, request, response);
+    return;
+  }
+  if (url.pathname === "/api/parse" && request.method === "POST") {
+    handleSource(parser, request, response);
+    return;
+  }
+  if (tableModes[url.pathname] && request.method === "GET") {
+    handleTables(url.pathname, response);
     return;
   }
   serveStatic(request, response, url.pathname);
 });
 
 server.listen(port, "127.0.0.1", () => {
-  console.log(`FayZul Lexer UI is running at http://127.0.0.1:${port}`);
+  console.log(`FayZul Compiler is running at http://127.0.0.1:${port}`);
   console.log("Press Ctrl+C to stop the server.");
 });

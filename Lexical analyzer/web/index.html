@@ -9,6 +9,8 @@
     <script src="/rosette.js" defer></script>
     <script src="/phases.js" defer></script>
     <script src="/dfa.js" defer></script>
+    <script src="/tree.js" defer></script>
+    <script src="/syntax.js" defer></script>
     <script src="/app.js" defer></script>
   </head>
   <body>
@@ -186,6 +188,122 @@
         <div class="reader-nav">
           <button id="previous" type="button" aria-label="Previous token">‹</button>
           <button id="next" type="button" aria-label="Next token">›</button>
+        </div>
+      </aside>
+    </div>
+
+    <div class="phase-page" id="phase-syntax" hidden>
+      <div class="controls">
+        <div class="views" id="syntax-tabs" role="tablist" aria-label="Steps of LALR(1) parsing">
+          <span class="marker" id="syntax-marker" aria-hidden="true"></span>
+        </div>
+        <button class="error-jump" id="syntax-error-jump" type="button" hidden>1 error</button>
+        <div class="source-choice" id="syntax-source" role="group" aria-label="What to parse">
+          <button type="button" data-source="code" aria-pressed="true">Your code</button>
+          <button type="button" data-source="example" aria-pressed="false">Class example</button>
+        </div>
+      </div>
+
+      <main>
+        <p class="notice" id="syntax-notice" role="alert" hidden></p>
+        <button class="quiet scope" id="syntax-scope" type="button" hidden></button>
+
+        <section id="view-ambiguity" role="tabpanel" aria-labelledby="tab-ambiguity" hidden>
+          <div id="ambiguity-body"></div>
+        </section>
+
+        <section id="view-grammar" role="tabpanel" aria-labelledby="tab-grammar" hidden>
+          <div id="grammar-body"></div>
+        </section>
+
+        <section id="view-sets" role="tabpanel" aria-labelledby="tab-sets" hidden>
+          <div class="canvas-bar">
+            <p class="summary" id="sets-summary"></p>
+            <button class="quiet" id="sets-fit" type="button" hidden></button>
+          </div>
+          <div class="sets" id="sets-layout">
+            <div class="canvas" id="sets-canvas">
+              <svg class="item-sets" role="group" aria-label="Item sets joined by arrows"></svg>
+            </div>
+            <aside class="state-detail" id="state-detail" aria-label="Chosen item set"></aside>
+          </div>
+        </section>
+
+        <section id="view-clr" role="tabpanel" aria-labelledby="tab-clr" hidden>
+          <p class="summary" id="clr-summary"></p>
+          <div class="wide"><table class="parse-table" id="clr-table"></table></div>
+        </section>
+
+        <section id="view-merge" role="tabpanel" aria-labelledby="tab-merge" hidden>
+          <p class="summary" id="merge-summary"></p>
+          <div class="merges" id="merge-body"></div>
+        </section>
+
+        <section id="view-lalr" role="tabpanel" aria-labelledby="tab-lalr" hidden>
+          <p class="summary" id="lalr-summary"></p>
+          <div class="wide"><table class="parse-table" id="lalr-table"></table></div>
+        </section>
+
+        <section id="view-stack" role="tabpanel" aria-labelledby="tab-stack" hidden>
+          <p class="summary" id="stack-empty" hidden>
+            There is no code to parse yet. Write some in the Lexical Analyzer.
+          </p>
+          <div id="stack-body">
+            <div class="dfa-bar">
+              <div class="dfa-tape syntax-input" id="syntax-input" aria-label="Input"></div>
+              <div class="dfa-controls">
+                <button class="solid" id="stack-play" type="button">Play</button>
+                <button class="quiet" id="stack-step" type="button">Next move</button>
+                <button class="quiet" id="stack-finish" type="button">Skip to end</button>
+              </div>
+            </div>
+            <div class="stack-tape" id="stack-tape" aria-label="Stack"></div>
+
+            <div class="appendix syntax-errors" id="syntax-errors" hidden>
+              <h2>Error</h2>
+              <ul class="error-list">
+                <li><button id="syntax-error" type="button"></button></li>
+              </ul>
+            </div>
+
+            <div class="canvas-bar">
+              <div class="source-choice" role="group" aria-label="Kind of tree">
+                <button type="button" id="tree-syntax" aria-pressed="true">Syntax tree</button>
+                <button type="button" id="tree-parse" aria-pressed="false">Parse tree</button>
+              </div>
+              <button class="quiet" id="tree-fit" type="button" hidden></button>
+            </div>
+            <p class="summary" id="tree-note" hidden></p>
+            <div class="canvas" id="tree-canvas">
+              <svg class="tree" role="img" aria-label="Tree built from the code"></svg>
+            </div>
+
+            <section class="appendix moves" aria-labelledby="moves-title">
+              <h2 id="moves-title">Every move</h2>
+              <p class="summary" id="moves-note" hidden></p>
+              <div class="wide">
+                <table id="moves-table">
+                  <thead>
+                    <tr>
+                      <th scope="col" class="num">No.</th>
+                      <th scope="col">Stack</th>
+                      <th scope="col">Input</th>
+                      <th scope="col">Move</th>
+                    </tr>
+                  </thead>
+                  <tbody id="move-rows"></tbody>
+                </table>
+              </div>
+            </section>
+          </div>
+        </section>
+      </main>
+
+      <aside class="reader" aria-label="Current step">
+        <div class="reader-body" id="syntax-reader" aria-live="polite"></div>
+        <div class="reader-nav">
+          <button id="syntax-previous" type="button" aria-label="Back">‹</button>
+          <button id="syntax-next" type="button" aria-label="Forward">›</button>
         </div>
       </aside>
     </div>

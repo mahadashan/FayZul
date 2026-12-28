@@ -17,10 +17,10 @@ const tokenRow = row(9, 50);
 
 const phases = [
   { id: "lexical", name: "Lexical Analyzer" },
+  // Its page is shown unless the code has lexical errors.
   {
     id: "syntax",
     name: "Syntax Analyzer",
-    about: "This is where the tokens will be put together into a syntax tree.",
     dots: tree,
     lines: treeLines,
   },
@@ -56,7 +56,9 @@ const phases = [
   },
 ];
 
-function createPhases({ rosette, onLeaveLexical }) {
+const builtPhases = 2;
+
+function createPhases({ rosette, onOpen }) {
   const find = (id) => document.getElementById(id);
   const steps = [...document.querySelectorAll(".phase")];
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -80,28 +82,41 @@ function createPhases({ rosette, onLeaveLexical }) {
   let reached = 0; // the furthest phase opened for this version of the code
   let finished = false;
   let lexed = false;
-  let errorCount = 0;
+  let parsed = false;
+  let errorCounts = [0, 0]; // for each built phase
   let filled = 0;
 
+  // The phase whose errors stop the compiler, or -1.
+  const stoppedAt = () =>
+    errorCounts.findIndex((count, index) => count > 0 && index <= reached);
+
+  function countComplete() {
+    if (stoppedAt() !== -1) return stoppedAt();
+    if (!lexed) return 0;
+    if (finished) return phases.length;
+    if (reached > 0 && !parsed) return 1;
+    // A built phase completes by itself; the others when the next one opens.
+    return reached < builtPhases ? reached + 1 : reached;
+  }
+
   function drawProgress() {
-    const blocked = errorCount > 0;
-    let complete = blocked || !lexed ? 0 : Math.max(1, reached);
-    if (finished && complete > 0) complete = phases.length;
+    const stopped = stoppedAt();
+    const complete = countComplete();
     steps.forEach((step, index) => {
       const link = step.querySelector("a");
       const isComplete = index < complete;
       // When several phases complete at once, the line runs through them in turn.
-      step.style.setProperty("--turn", Math.max(0, index - filled));
+      step.style.setProperty("--turn", index <= complete ? Math.max(0, index - filled) : 0);
       step.classList.toggle("is-complete", isComplete);
       step.classList.toggle("is-current", index === current);
-      step.classList.toggle("is-blocked", blocked && index === 0);
+      step.classList.toggle("is-blocked", index === stopped);
       if (index === current) link.setAttribute("aria-current", "step");
       else link.removeAttribute("aria-current");
       step.querySelector(".phase-state").textContent =
-        blocked && index === 0 ? ", has errors" : isComplete ? ", complete" : "";
+        index === stopped ? ", has errors" : isComplete ? ", complete" : "";
     });
     filled = complete;
-    rosette.light(complete, blocked);
+    rosette.light(complete, stopped);
   }
 
   function drawFigure({ dots: places, lines, links = [] }) {
@@ -124,7 +139,8 @@ function createPhases({ rosette, onLeaveLexical }) {
 
   function drawPlaceholder() {
     const phase = phases[current];
-    const blocked = errorCount > 0;
+    const stopped = stoppedAt();
+    const blocked = stopped !== -1;
     const next = phases[current + 1];
     // Each word rises from behind its own edge.
     find("phase-title").replaceChildren(
@@ -137,13 +153,14 @@ function createPhases({ rosette, onLeaveLexical }) {
       }),
     );
     find("phase-about").textContent = blocked
-      ? "The compiler can’t get here yet. It stopped at the Lexical Analyzer."
+      ? `The compiler can’t get here yet. It stopped at the ${phases[stopped].name}.`
       : phase.about;
     find("phase-status").textContent = blocked ? "" : "This phase isn’t built yet.";
     const action = find("phase-next");
     if (blocked) {
-      action.textContent = `Fix ${errorCount} ${errorCount === 1 ? "error" : "errors"}`;
-      action.onclick = () => go(0);
+      const count = errorCounts[stopped];
+      action.textContent = `Fix ${count} ${count === 1 ? "error" : "errors"}`;
+      action.onclick = () => go(stopped);
     } else if (next) {
       action.textContent = `Continue to ${next.name}`;
       action.onclick = () => go(current + 1);
@@ -159,9 +176,24 @@ function createPhases({ rosette, onLeaveLexical }) {
     }
   }
 
+  // The page to show: a built phase has its own, unless an earlier one failed.
+  function shownPage() {
+    const stopped = stoppedAt();
+    const reachable = stopped === -1 || stopped >= current;
+    return current < builtPhases && reachable ? phases[current].id : "placeholder";
+  }
+
   function draw() {
+    const page = shownPage();
+    for (const id of ["lexical", "syntax", "placeholder"]) {
+      find(`phase-${id}`).hidden = id !== page;
+    }
+    document.body.classList.toggle("in-lexical", page === "lexical");
+    document.body.classList.toggle("in-syntax", page === "syntax");
+    document.body.classList.toggle("at-work", page !== "placeholder");
     drawProgress();
-    if (current > 0) drawPlaceholder();
+    if (page === "placeholder") drawPlaceholder();
+    return page;
   }
 
   function go(index) {
@@ -173,20 +205,16 @@ function createPhases({ rosette, onLeaveLexical }) {
     current = index;
     if (index !== previous) rosette.dial(index > previous ? 1 : -1);
     reached = Math.max(reached, index);
-    find("phase-lexical").hidden = index !== 0;
-    find("phase-placeholder").hidden = index === 0;
-    document.body.classList.toggle("in-lexical", index === 0);
     document.title = `${phases[index].name} | FayZul Compiler`;
-    if (index === 0) {
-      drawProgress();
-    } else {
-      if (previous === 0) {
-        onLeaveLexical();
-        // Leave the lexer as a row of tokens, then take the new shape.
+    const wasAtWork = document.body.classList.contains("at-work");
+    const page = draw();
+    onOpen(phases[index].id);
+    if (page === "placeholder") {
+      if (wasAtWork) {
+        // Leave the code as a row of tokens, then take the new shape.
         drawFigure({ dots: tokenRow, lines: [] });
         figure.getBoundingClientRect();
       }
-      draw();
       drawFigure(phases[index]);
       if (!reducedMotion.matches && previous !== index) {
         const rise = (node, order, from) =>
@@ -216,16 +244,23 @@ function createPhases({ rosette, onLeaveLexical }) {
   const fromHash = () =>
     Math.max(0, phases.findIndex(({ id }) => `#${id}` === location.hash));
   addEventListener("hashchange", () => open(fromHash()));
-  open(fromHash());
-
+  
   return {
-    inLexical: () => current === 0,
+    start: () => open(fromHash()),
+    shown: shownPage,
     // New code starts the compiler over from the first phase.
     lexed(errors) {
       lexed = true;
-      errorCount = errors;
+      parsed = false;
+      errorCounts = [errors, 0];
       reached = current;
       finished = false;
+      const page = draw();
+      if (page === "placeholder") drawFigure(phases[current]);
+    },
+    parsed(errors) {
+      parsed = true;
+      errorCounts[1] = errors;
       draw();
     },
   };

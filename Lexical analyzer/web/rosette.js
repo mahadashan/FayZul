@@ -171,10 +171,13 @@ function createRosette(container) {
     tick(direction) {
       turn(1, direction * petalAngle);
     },
-    light(complete, blocked) {
+    // The centre belongs to the lexer while it has errors. After that, the
+    // ring of the phase that stopped turns red.
+    light(complete, stopped) {
+      const blocked = stopped > 0 ? stopped + 1 : stopped;
       rings.forEach((ring, index) => {
         ring.classList.toggle("is-lit", index > 0 && index <= complete);
-        ring.classList.toggle("is-blocked", index === 0 && blocked);
+        ring.classList.toggle("is-blocked", index === blocked);
       });
     },
   };

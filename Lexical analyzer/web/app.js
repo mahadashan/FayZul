@@ -115,13 +115,34 @@ let view = "";
 let latestRequest = 0;
 let pendingTimer = 0;
 let pendingRead = Promise.resolve();
+let parsedText = null; // the code the Syntax Analyzer last read
 
 const rosette = createRosette($("#rosette"));
 
 const phaseNav = createPhases({
   rosette,
-  onLeaveLexical() {
+  onOpen(id) {
+    if (id === "lexical") {
+      moveMarker();
+      syntax.pause();
+      return;
+    }
     if (view === "dfa") dfa.pause();
+    if (pendingTimer) readNow();
+    else parseIfNeeded();
+    if (phaseNav.shown() === "syntax") syntax.show();
+    else syntax.pause();
+  },
+});
+
+const syntax = createSyntaxView({
+  onShift: () => rosette.tick(1),
+  // Opens the code at a token, to fix it.
+  onShowToken(index) {
+    selected = index;
+    // The editor can't be focused until its page is showing.
+    addEventListener("hashchange", () => openView("edit"), { once: true });
+    location.hash = "lexical";
   },
 });
 
@@ -266,6 +287,24 @@ function readSoon() {
   pendingTimer = setTimeout(readNow, 180);
 }
 
+// Later phases read the code only once someone opens them.
+async function parseIfNeeded() {
+  if (phaseNav.shown() === "lexical" || parsedText === text || pieces.length === 0) return;
+  if (pieces.some(isError)) return;
+  const source = text;
+  parsedText = source;
+  try {
+    const finish = await syntax.load(source, pieces);
+    if (source !== text) return;
+    phaseNav.parsed(finish());
+    if (phaseNav.shown() === "syntax") syntax.show();
+  } catch (error) {
+    if (source !== text) return;
+    parsedText = null;
+    syntax.fail(error);
+  }
+}
+
 function showNotice(message) {
   $("#notice").textContent = message;
   $("#notice").hidden = !message;
@@ -284,6 +323,8 @@ function render() {
   renderSymbols();
   renderView();
   renderReader();
+  parsedText = null;
+  parseIfNeeded();
 }
 
 function renderView() {
@@ -525,8 +566,10 @@ function animate(node, frames, options) {
   if (!matchMedia("(prefers-reduced-motion: reduce)").matches) node.animate(frames, options);
 }
 
-function slideReader(direction) {
-  [...reader.children].forEach((part, order) =>
+const slideReader = (direction) => slideParts(reader, direction);
+
+function slideParts(container, direction) {
+  [...container.children].forEach((part, order) =>
     animate(part, [{ opacity: 0, transform: `translateX(${direction * 28}px)` }, {}], {
       duration: 420,
       delay: order * 35,
@@ -537,9 +580,12 @@ function slideReader(direction) {
 }
 
 function moveMarker() {
-  const tab = $(`#tab-${view}`);
+  moveMarkerTo($("#view-marker"), $(`#tab-${view}`));
+}
+
+function moveMarkerTo(marker, tab) {
   if (!tab?.offsetWidth) return;
-  $("#view-marker").style.transform = `translateX(${tab.offsetLeft}px) scaleX(${tab.offsetWidth})`;
+  marker.style.transform = `translateX(${tab.offsetLeft}px) scaleX(${tab.offsetWidth})`;
 }
 
 function shownNode(index) {
@@ -718,12 +764,12 @@ addEventListener("resize", moveMarker);
 addEventListener(
   "scroll",
   () => {
-    const controls = $(".controls");
-    controls.classList.toggle("is-stuck", controls.getBoundingClientRect().top <= 0);
+    for (const controls of document.querySelectorAll(".controls")) {
+      controls.classList.toggle("is-stuck", controls.getBoundingClientRect().top <= 0);
+    }
   },
   { passive: true },
 );
-
 
 async function loadSource(source, fileName) {
   editor.value = source;
@@ -799,7 +845,13 @@ $("#next").addEventListener("click", () => step(1));
 $("#error-jump").addEventListener("click", () => goTo(pieces.findIndex(isError)));
 
 document.addEventListener("keydown", (event) => {
-  if (!phaseNav.inLexical()) return;
+  if (phaseNav.shown() === "syntax") {
+    const direction = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
+    // Leave the keys alone where they already do something.
+    if (direction && event.target === document.body) syntax.walk(direction);
+    return;
+  }
+  if (phaseNav.shown() !== "lexical") return;
   if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
     event.preventDefault();
     openView("tokens");
@@ -842,6 +894,7 @@ setTheme(
   localStorage.getItem("fayzul-lexer-theme") ||
     (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"),
 );
+phaseNav.start();
 loadSource(exampleSource, "example.fz").then(async () => {
   await document.fonts.ready;
   setView("tokens");
