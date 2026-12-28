@@ -31,6 +31,7 @@
   --on-accent: #12352b;
   --lattice: #d3dfd4;
   --ring: #2f9a75;
+  --scroll-thumb: #9db3a6;
   --spring: linear(0, 0.075, 0.246, 0.451, 0.647, 0.812, 0.935, 1.017, 1.063, 1.082, 1.082, 1.07, 1.054, 1.037, 1.022, 1.01, 1.001, 0.996, 0.994, 0.993, 0.994, 0.995, 0.996, 0.998, 0.999, 1, 1);
   --keyword: #0a7350;
   --operator: #b01f78;
@@ -54,6 +55,7 @@
   --wash: #173a30;
   --lattice: #1d4439;
   --ring: #3fa580;
+  --scroll-thumb: #477264;
   --reader: #1b5243;
   --reader-text: #f1f8f2;
   --reader-soft: #b9d8ca;
@@ -75,6 +77,50 @@
 
 html {
   scroll-padding: 6rem 0 9rem;
+}
+
+/* Scroll bars: a slim rounded thumb with no track or arrows. It thickens under
+   the pointer and turns marigold while it is dragged. Touch screens keep their
+   own bars. */
+@media (hover: hover) {
+  ::-webkit-scrollbar {
+    width: 14px;
+    height: 14px;
+  }
+
+  ::-webkit-scrollbar-track,
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-button {
+    display: none;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    min-width: 48px;
+    min-height: 48px;
+    border: 5px solid transparent;
+    border-radius: 7px;
+    background: var(--scroll-thumb) padding-box;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    border-width: 3px;
+    background-color: var(--faded);
+  }
+
+  ::-webkit-scrollbar-thumb:active {
+    border-width: 3px;
+    background-color: var(--accent);
+  }
+
+  @supports not selector(::-webkit-scrollbar) {
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: var(--scroll-thumb) transparent;
+    }
+  }
 }
 
 body {
@@ -636,12 +682,13 @@ body:not(.in-lexical) :is(#open-file, #load-example, #clear-source) {
   gap: 0.5rem 1.5rem;
 }
 
-/* Full width, so scrolled code never shows beside it. */
+/* Full width, so scrolled code never shows beside it. The image is painted past
+   the box's edges, which doesn't make the page scroll sideways. */
 .controls::before {
   position: absolute;
-  inset: 0 calc(50% - 50vw);
+  inset: 0;
   z-index: -1;
-  background: var(--paper);
+  border-image: linear-gradient(var(--paper), var(--paper)) fill 0 / 0 / 0 100vw;
   opacity: 0;
   content: "";
   transition: opacity 200ms;
@@ -1946,7 +1993,7 @@ td {
   bottom: 0;
   z-index: 2;
   min-height: 6.5rem;
-  padding: 0.5rem max(2rem, calc((100vw - 76rem) / 2 + 2rem));
+  padding: 0.5rem max(2rem, calc((100% - 76rem) / 2 + 2rem));
   display: flex;
   align-items: center;
   gap: 2rem;
