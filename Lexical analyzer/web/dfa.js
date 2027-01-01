@@ -102,7 +102,6 @@ function createDfaView({ onToken, onPlaying }) {
     parent?.append(node);
     return node;
   };
-  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
   const board = find("dfa-board");
   const tape = find("dfa-tape");
   const playButton = find("dfa-play");

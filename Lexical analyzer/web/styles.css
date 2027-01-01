@@ -194,15 +194,28 @@ main {
   scale: 1.12;
 }
 
-.in-lexical:is([data-view="dfa"], [data-view="table"]) .rosette {
+/* The same rosette in 3D. The script places it; only its strength is set here. */
+.rosette-3d {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transition: opacity 600ms;
+}
+
+.has-3d .rosette {
+  display: none;
+}
+
+.in-lexical:is([data-view="dfa"], [data-view="table"]) :is(.rosette, .rosette-3d) {
   opacity: 0.3;
 }
 
-.in-syntax .rosette {
+.in-syntax :is(.rosette, .rosette-3d) {
   opacity: 0.12;
 }
 
-.in-syntax[data-step="ambiguity"] .rosette {
+.in-syntax[data-step="ambiguity"] :is(.rosette, .rosette-3d) {
   opacity: 0.4;
 }
 
@@ -301,6 +314,20 @@ body:not(.at-work) .ring:first-of-type {
   opacity: 0.8;
 }
 
+/* The carved rings are heavier than the drawn ones, so they fade out sooner. */
+.has-3d .backdrop::before {
+  background: linear-gradient(to right, var(--paper) 54%, transparent 80%);
+}
+
+.has-3d.at-work .backdrop::before {
+  background: linear-gradient(to right, var(--paper) 52%, transparent 92%);
+}
+
+.has-3d .backdrop::after {
+  background: linear-gradient(var(--paper) 10rem, transparent 19rem);
+  opacity: 0.92;
+}
+
 @keyframes orbit {
   to {
     transform: rotate(1turn);
@@ -350,8 +377,12 @@ body:not(.at-work) .ring:first-of-type {
     opacity: 0.45;
   }
 
-  .in-syntax .rosette,
-  .in-syntax[data-step] .rosette {
+  .at-work .rosette-3d {
+    opacity: 0.22;
+  }
+
+  .in-syntax :is(.rosette, .rosette-3d),
+  .in-syntax[data-step] :is(.rosette, .rosette-3d) {
     opacity: 0.15;
   }
 
@@ -359,13 +390,19 @@ body:not(.at-work) .ring:first-of-type {
     background: linear-gradient(transparent 26rem, var(--paper) 38rem);
   }
 
-  .at-work .backdrop::before {
+  .has-3d .backdrop::before {
+    background: linear-gradient(transparent 24rem, var(--paper) 36rem);
+  }
+
+  .at-work .backdrop::before,
+  .has-3d.at-work .backdrop::before {
     background: none;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .rosette,
+  .rosette-3d,
   .rosette *,
   .marker {
     animation: none !important;
@@ -1622,6 +1659,58 @@ main {
 
 /* 5. Merge */
 
+.merge-stage {
+  margin-bottom: 2.5rem;
+}
+
+.merge-scene {
+  position: relative;
+  height: clamp(15rem, 38vh, 24rem);
+  overflow: hidden;
+}
+
+.merge-scene.is-small {
+  height: 12rem;
+}
+
+.merge-scene canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.merge-labels {
+  position: absolute;
+  inset: 0;
+  color: var(--on-accent);
+  font-weight: 700;
+  pointer-events: none;
+}
+
+.merge-labels span {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.merge-bar {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1.5rem;
+}
+
+.merge-caption {
+  margin: 0;
+  color: var(--faded);
+}
+
+.merge-bar .quiet {
+  margin-right: -0.65rem;
+  flex: none;
+}
+
 .merges {
   display: flex;
   flex-wrap: wrap;
@@ -1710,7 +1799,6 @@ main {
 .stack-cell.is-new {
   color: var(--on-accent);
   background: var(--accent);
-  animation: push 450ms var(--spring);
 }
 
 .stack-cell.is-popped {
@@ -1734,13 +1822,6 @@ main {
 
 .stack-cell.is-crossing::after {
   animation: strike 260ms ease-out;
-}
-
-@keyframes push {
-  from {
-    opacity: 0;
-    transform: translateY(-1.25rem);
-  }
 }
 
 @keyframes strike {
