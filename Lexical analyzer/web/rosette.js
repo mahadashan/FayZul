@@ -3,7 +3,9 @@
 // art, and all share one sixteenfold symmetry, so they line up wherever they
 // come to rest.
 
-function createRosette(container) {
+// The pattern, as [radius, line paths, filled paths] for the medallion and each
+// ring. The flat and the 3D rosette are both drawn from it.
+function rosettePattern() {
   const point = (radius, turn) => {
     const angle = (turn - 0.25) * 2 * Math.PI;
     return `${(radius * Math.cos(angle)).toFixed(2)} ${(radius * Math.sin(angle)).toFixed(2)}`;
@@ -60,8 +62,7 @@ function createRosette(container) {
     );
   };
 
-  // [radius, line paths, filled paths]
-  const parts = [
+  return [
     [
       188,
       [
@@ -127,7 +128,10 @@ function createRosette(container) {
       ],
     ],
   ];
+}
 
+// The rosette as a picture, for where the 3D one can't be drawn.
+function createFlatRosette(container, parts) {
   const svgNode = (tag, attributes, parent) => {
     const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
     for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value);
@@ -151,6 +155,31 @@ function createRosette(container) {
     if (fills.length) svgNode("path", { class: "ring-fill", d: fills.join("") }, ring);
     return ring;
   });
+
+  // The nine dots that show what a phase does to the program.
+  const figure = document.getElementById("phase-figure");
+  const lineLayer = svgNode("g", {}, figure);
+  const dots = Array.from({ length: 9 }, (_, index) => {
+    const dot = svgNode("rect", { class: "figure-dot", x: -9, y: -9, width: 18, height: 18 }, figure);
+    dot.style.transitionDelay = `${index * 30}ms`;
+    return dot;
+  });
+
+  function drawFigure({ dots: places, lines, links = [] }) {
+    places.forEach(([x, y], index) => {
+      dots[index].style.transform = `translate(${x}px, ${y}px) rotate(45deg)`;
+    });
+    lineLayer.replaceChildren();
+    for (const [from, to] of lines) {
+      if (String(places[from]) === String(places[to])) continue;
+      const d = `M${places[from]} L${places[to]}`;
+      svgNode("path", { class: "figure-line", pathLength: 1, d }, lineLayer);
+    }
+    for (const [start, ...rest] of links) {
+      const d = `M${start} C${rest.join(" ")}`;
+      svgNode("path", { class: "figure-line is-link", pathLength: 1, d }, lineLayer);
+    }
+  }
 
   const petalAngle = 360 / 16;
   const angles = rings.map(() => 0);
@@ -180,5 +209,45 @@ function createRosette(container) {
         ring.classList.toggle("is-blocked", index === blocked);
       });
     },
+    showFigure(shape, start) {
+      if (start) {
+        drawFigure({ dots: start, lines: [] });
+        figure.getBoundingClientRect();
+      }
+      drawFigure(shape);
+    },
+    // The stylesheet takes care of these.
+    place() {},
+    recolor() {},
   };
+}
+
+/**
+ * The rosette, in 3D if possible. Anything asked of it while it is still
+ * loading is done once it is there.
+ */
+function createRosette(container) {
+  const parts = rosettePattern();
+  const pending = new Map();
+  let rosette = null;
+  const call = (name) => (...values) => {
+    if (rosette) rosette[name](...values);
+    else pending.set(name, values);
+  };
+  loadScenes()
+    .then((scenes) => {
+      const shown = scenes?.createRosette3d(container.parentElement, parts);
+      document.body.classList.toggle("has-3d", Boolean(shown));
+      return shown;
+    })
+    .catch(() => null)
+    .then((shown) => {
+      rosette = shown ?? createFlatRosette(container, parts);
+      for (const name of ["recolor", "place", "light", "showFigure"]) {
+        if (pending.has(name)) rosette[name](...pending.get(name));
+      }
+    });
+  return Object.fromEntries(
+    ["dial", "tick", "light", "place", "recolor", "showFigure"].map((name) => [name, call(name)]),
+  );
 }

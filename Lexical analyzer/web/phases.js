@@ -31,7 +31,10 @@ const phases = [
     dots: tree,
     lines: treeLines,
     // Each use of a name is tied back to where it was declared.
-    links: ["M70 170 C60 225 95 252 145 240", "M235 240 C300 262 400 246 410 170"],
+    links: [
+      [[70, 170], [60, 225], [95, 252], [145, 240]],
+      [[235, 240], [300, 262], [400, 246], [410, 170]],
+    ],
   },
   {
     id: "intermediate",
@@ -61,22 +64,6 @@ const builtPhases = 2;
 function createPhases({ rosette, onOpen }) {
   const find = (id) => document.getElementById(id);
   const steps = [...document.querySelectorAll(".phase")];
-  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
-  const figure = find("phase-figure");
-  const svgNode = (tag, attributes) => {
-    const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
-    for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value);
-    return node;
-  };
-
-  const lineLayer = svgNode("g", {});
-  const dots = tokenRow.map(([x, y], index) => {
-    const dot = svgNode("rect", { class: "figure-dot", x: -9, y: -9, width: 18, height: 18 });
-    dot.style.transform = `translate(${x}px, ${y}px) rotate(45deg)`;
-    dot.style.transitionDelay = `${index * 30}ms`;
-    return dot;
-  });
-  figure.append(lineLayer, ...dots);
 
   let current = 0;
   let reached = 0; // the furthest phase opened for this version of the code
@@ -85,6 +72,7 @@ function createPhases({ rosette, onOpen }) {
   let parsed = false;
   let errorCounts = [0, 0]; // for each built phase
   let filled = 0;
+  let placed = null; // the page the rosette is set for
 
   // The phase whose errors stop the compiler, or -1.
   const stoppedAt = () =>
@@ -117,24 +105,6 @@ function createPhases({ rosette, onOpen }) {
     });
     filled = complete;
     rosette.light(complete, stopped);
-  }
-
-  function drawFigure({ dots: places, lines, links = [] }) {
-    places.forEach(([x, y], index) => {
-      dots[index].style.transform = `translate(${x}px, ${y}px) rotate(45deg)`;
-    });
-    lineLayer.replaceChildren(
-      ...lines
-        .filter(([from, to]) => String(places[from]) !== String(places[to]))
-        .map(([from, to]) =>
-          svgNode("path", {
-            class: "figure-line",
-            pathLength: 1,
-            d: `M${places[from]} L${places[to]}`,
-          }),
-        ),
-      ...links.map((d) => svgNode("path", { class: "figure-line is-link", pathLength: 1, d })),
-    );
   }
 
   function drawPlaceholder() {
@@ -191,6 +161,8 @@ function createPhases({ rosette, onOpen }) {
     document.body.classList.toggle("in-lexical", page === "lexical");
     document.body.classList.toggle("in-syntax", page === "syntax");
     document.body.classList.toggle("at-work", page !== "placeholder");
+    if (page !== placed) rosette.place(page !== "placeholder");
+    placed = page;
     drawProgress();
     if (page === "placeholder") drawPlaceholder();
     return page;
@@ -210,26 +182,21 @@ function createPhases({ rosette, onOpen }) {
     const page = draw();
     onOpen(phases[index].id);
     if (page === "placeholder") {
-      if (wasAtWork) {
-        // Leave the code as a row of tokens, then take the new shape.
-        drawFigure({ dots: tokenRow, lines: [] });
-        figure.getBoundingClientRect();
-      }
-      drawFigure(phases[index]);
-      if (!reducedMotion.matches && previous !== index) {
-        const rise = (node, order, from) =>
-          node.animate([from, { opacity: 1, transform: "none" }], {
-            duration: 900,
-            delay: order * 80,
-            easing: "cubic-bezier(0.16, 1, 0.3, 1)",
-            fill: "backwards",
-          });
+      // Leave the code as a row of tokens, then take the new shape.
+      rosette.showFigure(phases[index], wasAtWork ? tokenRow : null);
+      if (previous !== index) {
+        const rise = (node, order, { opacity, transform }) =>
+          animate(
+            node,
+            { opacity: [opacity, 1], transform: [transform, "perspective(700px) translateY(0%) rotateX(0deg)"] },
+            { type: "spring", duration: 0.9, bounce: 0.2, delay: order * 0.08 },
+          );
         const words = [...find("phase-title").querySelectorAll("span > span")];
         words.forEach((word, order) =>
-          rise(word, order, { opacity: 1, transform: "translateY(115%) rotate(4deg)" }),
+          rise(word, order, { opacity: 1, transform: "perspective(700px) translateY(105%) rotateX(-80deg)" }),
         );
         [find("phase-about"), find("phase-status"), find("phase-next")].forEach((node, order) =>
-          rise(node, words.length + order, { opacity: 0, transform: "translateY(28px)" }),
+          rise(node, words.length + order, { opacity: 0, transform: "perspective(700px) translateY(60%) rotateX(-40deg)" }),
         );
       }
     }
@@ -256,7 +223,7 @@ function createPhases({ rosette, onOpen }) {
       reached = current;
       finished = false;
       const page = draw();
-      if (page === "placeholder") drawFigure(phases[current]);
+      if (page === "placeholder") rosette.showFigure(phases[current]);
     },
     parsed(errors) {
       parsed = true;

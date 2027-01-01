@@ -562,20 +562,21 @@ function renderReader() {
   reader.replaceChildren(...parts, note, place);
 }
 
-function animate(node, frames, options) {
-  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) node.animate(frames, options);
-}
-
 const slideReader = (direction) => slideParts(reader, direction);
 
 function slideParts(container, direction) {
   [...container.children].forEach((part, order) =>
-    animate(part, [{ opacity: 0, transform: `translateX(${direction * 28}px)` }, {}], {
-      duration: 420,
-      delay: order * 35,
-      easing: "cubic-bezier(0.16, 1, 0.3, 1)",
-      fill: "backwards",
-    }),
+    animate(
+      part,
+      {
+        opacity: [0, 1],
+        transform: [
+          `perspective(600px) translateX(${direction * 30}px) rotateY(${direction * 35}deg)`,
+          "perspective(600px) translateX(0px) rotateY(0deg)",
+        ],
+      },
+      { type: "spring", duration: 0.5, bounce: 0.2, delay: order * 0.035 },
+    ),
   );
 }
 
@@ -680,12 +681,7 @@ function setView(name, { split = true } = {}) {
   }
   renderView();
   if (!changed) return;
-  if (name !== "tokens") {
-    animate($(`#view-${name}`), [{ opacity: 0, transform: "translateY(18px)" }, {}], {
-      duration: 550,
-      easing: "cubic-bezier(0.16, 1, 0.3, 1)",
-    });
-  }
+  if (name !== "tokens") openSheet($(`#view-${name}`));
   if (selected >= 0 && shownNode(selected)) shownNode(selected).scrollIntoView({ block: "center" });
   else window.scrollTo(0, 0);
   if (name === "tokens" && split) splitApart();
@@ -704,14 +700,13 @@ async function openView(name) {
 // page: the words spring apart, and their labels are drawn in underneath.
 function splitApart() {
   if (pieces.length > maxSplitPieces) return;
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  if (reducedMotion.matches) return;
   tokensView.classList.add("is-splitting");
   const probe = element("span", "lexeme", "0".repeat(100));
   probe.style.cssText = "position:absolute;padding:0;white-space:pre;visibility:hidden";
   tokensView.append(probe);
   const characterWidth = probe.getBoundingClientRect().width / 100;
   probe.remove();
-  const spring = getComputedStyle(document.documentElement).getPropertyValue("--spring");
 
   const lines = [...tokensView.children]
     .map((line) => [line, line.getBoundingClientRect()])
@@ -723,13 +718,9 @@ function splitApart() {
 
   const animations = [];
   lines.forEach(([line, tokens], order) => {
-    const lineDelay = 150 + order * 55;
+    const lineDelay = 0.15 + order * 0.055;
     animations.push(
-      line.animate([{ opacity: 0 }, { opacity: 1 }], {
-        duration: 260,
-        delay: order * 22,
-        fill: "backwards",
-      }),
+      animate(line, { opacity: [0, 1] }, { duration: 0.26, delay: order * 0.022 }),
     );
     if (!tokens.length) return;
     const [, first] = tokens[0];
@@ -737,22 +728,30 @@ function splitApart() {
     tokens.forEach(([node, box], place) => {
       const piece = pieces[Number(node.dataset.index)];
       const x = first.left + (piece.start - firstStart) * characterWidth - box.left;
-      const delay = lineDelay + place * 14;
+      const delay = lineDelay + place * 0.014;
       const [lexeme, type] = node.children;
       animations.push(
-        lexeme.animate(
-          [{ transform: `translate(${x}px, ${first.top - box.top}px)` }, { transform: "none" }],
-          { duration: 850, delay, easing: spring || "ease-out", fill: "backwards" },
+        // Each word turns over once as it leaves the line.
+        animate(
+          lexeme,
+          {
+            transform: [
+              `perspective(500px) translate(${x}px, ${first.top - box.top}px) rotateX(-360deg)`,
+              "perspective(500px) translate(0px, 0px) rotateX(0deg)",
+            ],
+          },
+          { type: "spring", duration: 0.85, bounce: 0.25, delay },
         ),
-        type.animate(
-          [{ clipPath: "inset(0 100% 0 0)" }, { clipPath: "inset(0 0 0 0)" }],
-          { duration: 450, delay: delay + 190, easing: "cubic-bezier(0.16, 1, 0.3, 1)", fill: "backwards" },
+        animate(
+          type,
+          { clipPath: ["inset(0% 100% 0% 0%)", "inset(0% 0% 0% 0%)"] },
+          { duration: 0.45, delay: delay + 0.19, ease: [0.16, 1, 0.3, 1] },
         ),
       );
     });
   });
   // Redrawing mid-flight cancels the animations, so settle rather than resolve.
-  Promise.allSettled(animations.map(({ finished }) => finished)).then(() =>
+  Promise.allSettled(animations).then(() =>
     tokensView.classList.remove("is-splitting"),
   );
 }
@@ -785,6 +784,8 @@ function setTheme(theme) {
     "aria-label",
     `Switch to ${theme === "dark" ? "light" : "dark"} theme`,
   );
+  rosette.recolor();
+  syntax.recolor();
   $('meta[name="theme-color"]').content = theme === "dark" ? "#0c2620" : "#f5f8f3";
 }
 

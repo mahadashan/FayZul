@@ -76,7 +76,6 @@ const maxListedMoves = 1000;
 
 function createSyntaxView({ onShift, onShowToken }) {
   const find = (id) => document.getElementById(id);
-  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
   const names = syntaxSteps.map(([name]) => name);
   const setsCanvas = createCanvas(find("sets-canvas"), find("sets-fit"));
   const treeCanvas = createCanvas(find("tree-canvas"), find("tree-fit"));
@@ -545,7 +544,55 @@ function createSyntaxView({ onShift, onShowToken }) {
 
   /* ---------- 5. Merge ---------- */
 
+  let mergeScene = null;
+  let mergeShown = null; // the table whose states are in the scene
+
+  const mergeText = ({ members, name }) =>
+    members.length > 1
+      ? `${members.map((member) => `I${member}`).join(" + ")} become I${name}.`
+      : `I${name} has no match, so it stays as it is.`;
+
+  // A pile leads to the lookaheads of the states in it.
+  function openGroup({ index, merged }) {
+    if (!merged) return;
+    if (!find(`merge-${index}`)) {
+      showAll = true;
+      draw();
+    }
+    find(`merge-${index}`).scrollIntoView({
+      block: "center",
+      behavior: reducedMotion.matches ? "auto" : "smooth",
+    });
+  }
+
+  async function drawMergeScene() {
+    const scenes = await loadScenes();
+    if (step !== "merge") return;
+    if (!scenes) return;
+    find("merge-stage").hidden = false;
+    const { clr, lalr } = model;
+    const hint = "Each tile is a state, and each marigold pile is a group that matched. Choose a pile to see what is in it.";
+    try {
+      mergeScene ??= scenes.createMergeScene(find("merge-scene"), {
+        onHover(pile) {
+          find("merge-caption").textContent = pile ? mergeText(pile) : hint;
+        },
+        onPick: openGroup,
+      });
+    } catch {
+      // The groups are all listed below as well.
+      find("merge-stage").hidden = true;
+      return;
+    }
+    if (mergeShown === lalr) return;
+    mergeShown = lalr;
+    find("merge-caption").textContent = hint;
+    find("merge-scene").classList.toggle("is-small", clr.states.length <= 12);
+    mergeScene.show(clr.states.length, lalr.states);
+  }
+
   function drawMerge() {
+    drawMergeScene();
     const { clr, lalr, used } = model;
     const merged = lalr.states.filter((state) => state.merged);
     const shown = onlyUsed() ? merged.filter(({ index }) => used.lalr.states.has(index)) : merged;
@@ -689,6 +736,21 @@ function createSyntaxView({ onShift, onShowToken }) {
     });
     find("stack-tape").classList.toggle("is-long", room !== Infinity);
     find("stack-tape").replaceChildren(...cells);
+    // A pushed entry swings down onto the end of the stack.
+    for (const cell of cells) {
+      if (!cell.classList.contains("is-new")) continue;
+      animate(
+        cell,
+        {
+          opacity: [0, 1],
+          transform: [
+            "perspective(420px) translateY(-26px) rotateX(85deg)",
+            "perspective(420px) translateY(0px) rotateX(0deg)",
+          ],
+        },
+        { type: "spring", duration: 0.45, bounce: 0.35 },
+      );
+    }
   }
 
   function drawInput() {
@@ -979,10 +1041,7 @@ function createSyntaxView({ onShift, onShowToken }) {
     draw();
     window.scrollTo(0, 0);
     if (!model) return;
-    animate(find(`view-${name}`), [{ opacity: 0, transform: "translateY(18px)" }, {}], {
-      duration: 550,
-      easing: "cubic-bezier(0.16, 1, 0.3, 1)",
-    });
+    openSheet(find(`view-${name}`));
     slideParts(find("syntax-reader"), slide || 1);
   }
 
@@ -1055,6 +1114,7 @@ function createSyntaxView({ onShift, onShowToken }) {
       openStep("sets");
     });
   }
+  find("merge-play").addEventListener("click", () => mergeScene?.play());
   find("stack-play").addEventListener("click", () => (playing ? pause() : play()));
   find("stack-step").addEventListener("click", () => {
     setPlaying(false);
@@ -1107,6 +1167,7 @@ function createSyntaxView({ onShift, onShowToken }) {
     show: draw,
     pause,
     walk,
+    recolor: () => mergeScene?.recolor(),
   };
 }
 

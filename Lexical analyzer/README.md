@@ -22,8 +22,8 @@ node server.js
 
 The server builds the C++ lexer and parser if their source files have changed, then opens
 the UI at <http://127.0.0.1:4173>. Keep the terminal running while you use the
-page; press `Ctrl+C` to stop the server. No npm packages or external services
-are required.
+page; press `Ctrl+C` to stop the server. Nothing has to be installed from npm,
+and the page needs no internet connection.
 
 The navigation at the top follows the phases of a compiler. The frontend is the
 Lexical Analyzer, Syntax Analyzer, Semantic Analyzer, and Intermediate Code
@@ -58,7 +58,9 @@ The Syntax Analyzer is an LALR(1) parser, worked through in seven steps:
 3. **Item sets**: the LR(1) item sets with their lookaheads, as a DFA of boxes
    and arrows.
 4. **CLR(1)**: the ACTION and GOTO table of those sets.
-5. **Merge**: the states with the same items but different lookaheads.
+5. **Merge**: the states with the same items but different lookaheads. In 3D,
+   each state is a tile, and the ones that match fly onto one pile. Choose a
+   pile to see its lookaheads.
 6. **LALR(1)**: the table after merging them.
 7. **Stack**: the code run through the stack one move at a time, with popped
    entries crossed out, while the tree grows below. Switch between the syntax
@@ -83,9 +85,15 @@ Choose the message to open the token in the editor.
 your system's light or dark theme until you choose one. Fonts are bundled in
 `web/fonts` (SIL Open Font License), so the page works offline.
 
-The rosette behind the page has six rings, one for each phase, and a ring lights
-up when its phase completes. Animations are off if your system asks for reduced
-motion.
+The rosette behind the page has six carved rings, one for each phase. A ring
+lights up and rises when its phase completes, and turns red if the phase finds
+an error. The inner rings turn over whenever you change phase.
+
+The 3D scenes are drawn with [three.js](https://threejs.org), and
+[Motion](https://motion.dev) (formerly Framer Motion) runs the animations. Both
+are bundled in `web/vendor`, with their licenses. Animations are off if your
+system asks for reduced motion. On a slow computer the 3D scenes get simpler,
+and without a graphics card the page shows a flat rosette instead.
 
 ## Build and test
 
